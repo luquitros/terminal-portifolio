@@ -1,0 +1,153 @@
+:root {
+  --bg: #282c34;
+  --text: #f2f2f2;
+  --accent: #ff7600;
+  --accent-soft: #e5c07b;
+  --error: #ff5f5f;
+  font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 12px;
+}
+
+input {
+  font: inherit;
+}
+
+.terminal {
+  position: relative;
+  min-height: 100vh;
+  padding: 18px 22px 36px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--accent) transparent;
+}
+
+.version {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.ascii {
+  margin: 0 0 18px;
+  color: var(--text);
+  font-size: clamp(0.42rem, 0.82vw, 0.74rem);
+  line-height: 1.05;
+  white-space: pre;
+}
+
+.line {
+  margin: 0 0 2px;
+  line-height: 1.2;
+}
+
+.line--accent,
+.line strong {
+  color: var(--accent);
+}
+
+.line--error {
+  color: var(--error);
+}
+
+.line--command-row {
+  color: var(--accent);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 2px 16px;
+  margin: 3px 0 8px;
+}
+
+.grid dt {
+  color: var(--accent);
+}
+
+.grid dd {
+  margin: 0;
+}
+
+.link {
+  color: var(--accent-soft);
+  text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+  text-decoration: underline;
+}
+
+.prompt {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 36px;
+  margin-top: 18px;
+}
+
+.prompt__label {
+  flex: 0 0 auto;
+  color: var(--accent);
+  line-height: 1.25;
+}
+
+#command-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  caret-color: var(--text);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.clock {
+  position: fixed;
+  right: 52px;
+  bottom: 84px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  body {
+    font-size: 12px;
+  }
+
+  .terminal {
+    padding: 14px 12px 32px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prompt {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  #command-input {
+    flex-basis: 100%;
+    transform: none;
+  }
+
+  .clock {
+    position: static;
+    display: block;
+    margin-top: 28px;
+    text-align: right;
+  }
+}
