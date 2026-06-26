@@ -4,41 +4,44 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Terminal Portfolio</title>
-    <meta
-      name="description"
-      content="Portfolio interativo em formato de terminal."
-    />
+    <meta name="description" content="Portfolio interativo em formato de terminal." />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="terminal" id="screen" aria-label="Portfolio em formato de terminal">
-      <p class="version">Terminal Portfolio v1.0.0</p>
-      <pre class="ascii" aria-label="Arte ASCII do terminal"></pre>
-      <div id="output"></div>
+    <div class="terminal-window">
+      <div class="window-chrome">
+        <div class="window-dots">
+          <span class="dot dot--close"></span>
+          <span class="dot dot--minimize"></span>
+          <span class="dot dot--maximize"></span>
+        </div>
+        <span class="window-title">guest@portfolio — bash</span>
+      </div>
 
-      <form class="prompt" id="command-form" autocomplete="off">
-        <label for="command-input" class="prompt__label">
-          <span>[</span>
-          <span>#</span>
-          <span>guest</span><span>@</span><span>portfolio.local</span>
-          <span>~</span>
-          <span>]</span>
-          <br />
-          <span>$</span>
-        </label>
-        <input
-          id="command-input"
-          name="command"
-          type="text"
-          inputmode="text"
-          aria-label="Digite um comando"
-          spellcheck="false"
-          autofocus
-        />
-      </form>
+      <main class="terminal" id="screen" aria-label="Portfolio em formato de terminal">
+        <pre class="ascii" aria-label="Arte ASCII do terminal"></pre>
+        <div id="output"></div>
+        <form class="prompt" id="command-form" autocomplete="off">
+          <label for="command-input" class="prompt__label">
+            <span>[</span><span class="prompt__user">guest</span><span>@</span><span class="prompt__host">portfolio</span><span> ~]</span><span class="prompt__dollar"> $</span>
+          </label>
+          <input
+            id="command-input"
+            name="command"
+            type="text"
+            inputmode="text"
+            aria-label="Digite um comando"
+            spellcheck="false"
+            autofocus
+          />
+        </form>
+      </main>
 
-      <time class="clock" id="clock" aria-label="Horario atual"></time>
-    </main>
+      <div class="status-bar">
+        <span class="status-bar__info">bash · UTF-8 · v2.0</span>
+        <time class="status-bar__clock" id="clock" aria-label="Horário atual"></time>
+      </div>
+    </div>
 
     <script src="script.js"></script>
   </body>
