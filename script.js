@@ -1,10 +1,10 @@
 const profile = {
-  name: "Seu Nome",
+  name: "Lucas Bandeira",
   role: "Desenvolvedor Full Stack",
-  location: "Brasil",
-  email: "seu.email@exemplo.com",
-  github: "https://github.com/seu-usuario",
-  linkedin: "https://linkedin.com/in/seu-usuario",
+  location: "Imperatriz, Brasil",
+  email: "lucas_bandeirafreitas@outlook.com",
+  github: "https://github.com/luquitros",
+  linkedin: "www.linkedin.com/in/lucasbandeirafre",
   bio: "Crio interfaces rápidas, APIs organizadas e experiências digitais com atenção aos detalhes.",
   skills: ["JavaScript", "TypeScript", "React", "Node.js", "CSS", "Git"],
   projects: [
@@ -19,9 +19,10 @@ const profile = {
       link: "https://github.com/seu-usuario/api-dashboard",
     },
     {
-      name: "micro-saas",
-      description: "Aplicação SaaS enxuta com autenticação e pagamentos.",
-      link: "https://github.com/seu-usuario/micro-saas",
+      name: "letterboxd",
+      description:
+        "dashboard pessoal do Letterboxd com mapa de paises de producao e estatisticas.",
+      link: "https://github.com/luquitros/letterboxd",
     },
   ],
 };
@@ -41,26 +42,27 @@ const ascii = [
 ].join("\n");
 
 const cmdMeta = {
-  help:     "lista todos os comandos disponíveis",
-  sobre:    "quem eu sou",
-  skills:   "tecnologias e ferramentas",
+  help: "lista todos os comandos disponíveis",
+  sobre: "quem eu sou",
+  skills: "tecnologias e ferramentas",
   projetos: "projetos em destaque",
-  contato:  "links e formas de contato",
-  whoami:   "identidade do usuário atual",
-  ls:       "alias para help",
-  date:     "data e hora atual",
-  echo:     "imprime texto na tela",
-  banner:   "volta ao banner do topo",
-  repo:     "abre o GitHub em nova aba",
-  clear:    "limpa o terminal",
+  contato: "links e formas de contato",
+  whoami: "identidade do usuário atual",
+  ls: "alias para help",
+  date: "data e hora atual",
+  echo: "imprime texto na tela",
+  banner: "volta ao banner do topo",
+  repo: "abre o GitHub em nova aba",
+  curriculo: "abre o currículo em nova aba",
+  clear: "limpa o terminal",
 };
 
 // DOM
-const screen  = document.querySelector("#screen");
-const output  = document.querySelector("#output");
-const form    = document.querySelector("#command-form");
-const input   = document.querySelector("#command-input");
-const clock   = document.querySelector("#clock");
+const screen = document.querySelector("#screen");
+const output = document.querySelector("#output");
+const form = document.querySelector("#command-form");
+const input = document.querySelector("#command-input");
+const clock = document.querySelector("#clock");
 const asciiEl = document.querySelector(".ascii");
 
 // State
@@ -75,7 +77,7 @@ setInterval(updateClock, 1000);
 write([
   line(
     `Sessão iniciada em ${new Date().toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" })}`,
-    "dim"
+    "dim",
   ),
   line(""),
   line("Bem-vindo ao meu portfolio interativo!", "accent"),
@@ -93,7 +95,10 @@ input.addEventListener("keydown", (e) => {
     if (historyIdx < cmdHistory.length - 1) {
       historyIdx++;
       input.value = cmdHistory[historyIdx];
-      setTimeout(() => input.setSelectionRange(input.value.length, input.value.length), 0);
+      setTimeout(
+        () => input.setSelectionRange(input.value.length, input.value.length),
+        0,
+      );
     }
   } else if (e.key === "ArrowDown") {
     e.preventDefault();
@@ -128,16 +133,13 @@ function handleSubmit(e) {
 
   write([line(`[guest@portfolio ~] $ ${raw}`, "command-row")]);
 
-  const parts   = raw.split(/\s+/);
-  const cmd     = parts[0].toLowerCase();
-  const args    = parts.slice(1).join(" ");
+  const parts = raw.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const args = parts.slice(1).join(" ");
   const handler = commands[cmd];
 
   if (!handler) {
-    write([
-      line(`bash: ${cmd}: command not found`, "error"),
-      helpHint(),
-    ]);
+    write([line(`bash: ${cmd}: command not found`, "error"), helpHint()]);
     return;
   }
 
@@ -163,7 +165,7 @@ const commands = {
       sep(),
       definitionList([
         ["Local", profile.location],
-        ["Bio",   profile.bio],
+        ["Bio", profile.bio],
       ]),
     ],
   },
@@ -191,8 +193,8 @@ const commands = {
     run: () => [
       line("Contato:", "accent"),
       definitionList([
-        ["E-mail",   profile.email],
-        ["GitHub",   profile.github],
+        ["E-mail", profile.email],
+        ["GitHub", profile.github],
         ["LinkedIn", profile.linkedin],
       ]),
     ],
@@ -205,7 +207,12 @@ const commands = {
   },
   date: {
     run: () => [
-      line(new Date().toLocaleString("pt-BR", { dateStyle: "full", timeStyle: "medium" })),
+      line(
+        new Date().toLocaleString("pt-BR", {
+          dateStyle: "full",
+          timeStyle: "medium",
+        }),
+      ),
     ],
   },
   echo: {
@@ -215,6 +222,12 @@ const commands = {
     run: () => {
       asciiEl.scrollIntoView({ behavior: "smooth" });
       return [line("↑  Banner exibido no topo.", "dim")];
+    },
+  },
+  curriculo: {
+    run: () => {
+      window.open("https://drive.google.com/file/d/1zGAiuqzoSB2SAqzn1YGVZQc9bnlfVa5-/view?usp=sharing", "_blank", "noopener,noreferrer");
+      return [line("↗  Abrindo currículo em nova aba...", "success")];
     },
   },
   clear: {
