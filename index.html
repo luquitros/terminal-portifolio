@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terminal Portfolio</title>
+    <meta
+      name="description"
+      content="Portfoliohttps://drive.google.com/file/d/1zGAiuqzoSB2SAqzn1YGVZQc9bnlfVa5-/view?usp=sharing interativo em formato de terminal."
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="terminal-window">
+      <div class="window-chrome">
+        <div class="window-dots">
+          <span class="dot dot--close"></span>
+          <span class="dot dot--minimize"></span>
+          <span class="dot dot--maximize"></span>
+        </div>
+        <span class="window-title">guest@portfolio — bash</span>
+      </div>
+
+      <main
+        class="terminal"
+        id="screen"
+        aria-label="Portfolio em formato de terminal"
+      >
+        <pre class="ascii" aria-label="Arte ASCII do terminal"></pre>
+        <div id="output"></div>
+        <form class="prompt" id="command-form" autocomplete="off">
+          <label for="command-input" class="prompt__label">
+            <span>[</span><span class="prompt__user">guest</span><span>@</span
+            ><span class="prompt__host">portfolio</span><span> ~]</span
+            ><span class="prompt__dollar"> $</span>
+          </label>
+          <input
+            id="command-input"
+            name="command"
+            type="text"
+            inputmode="text"
+            aria-label="Digite um comando"
+            spellcheck="false"
+            autofocus
+          />
+        </form>
+      </main>
+
+      <div class="status-bar">
+        <span class="status-bar__info">bash · UTF-8 · v2.0</span>
+        <time
+          class="status-bar__clock"
+          id="clock"
+          aria-label="Horário atual"
+        ></time>
+      </div>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
