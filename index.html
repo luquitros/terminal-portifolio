@@ -1,61 +1,94 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="petrol">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Terminal Portfolio</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Lucas Bandeira de Freitas | Cloud & Infraestrutura de TI</title>
     <meta
       name="description"
-      content="Portfoliohttps://drive.google.com/file/d/1zGAiuqzoSB2SAqzn1YGVZQc9bnlfVa5-/view?usp=sharing interativo em formato de terminal."
+      content="Portfólio de Lucas Bandeira de Freitas, profissional de suporte e infraestrutura de TI em Imperatriz (MA): experiência, projetos e currículo em um terminal interativo."
     />
+    <meta name="theme-color" content="#0b1d23" />
+    <meta name="color-scheme" content="dark light" />
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content="Lucas Bandeira de Freitas | Cloud & IT Infrastructure" />
+    <meta
+      property="og:description"
+      content="IT support and infrastructure: UniFi, pfSense, VMs, Docker, Prometheus, Grafana. Interactive terminal portfolio."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%230b1d23'/%3E%3Cpath d='M8 10l6 6-6 6' fill='none' stroke='%23f2aa4c' stroke-width='3' stroke-linecap='square'/%3E%3Cpath d='M16 23h8' stroke='%23dcd6c6' stroke-width='3'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="assets/fonts/IBMPlexMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Lucas Bandeira de Freitas",
+        "jobTitle": "IT Support · Cloud & IT Infrastructure",
+        "address": { "@type": "PostalAddress", "addressLocality": "Imperatriz", "addressRegion": "MA", "addressCountry": "BR" },
+        "alumniOf": "Facimp Wyden",
+        "sameAs": ["https://github.com/luquitros", "https://www.linkedin.com/in/lucasbandeirafre"]
+      }
+    </script>
   </head>
   <body>
-    <div class="terminal-window">
-      <div class="window-chrome">
-        <div class="window-dots">
-          <span class="dot dot--close"></span>
-          <span class="dot dot--minimize"></span>
-          <span class="dot dot--maximize"></span>
+    <div class="tmux">
+      <div class="panes">
+        <section class="pane pane--shell" aria-labelledby="shell-title">
+          <h1 class="pane__title" id="shell-title">0:bash ~</h1>
+          <div class="pane__body" id="screen">
+            <div id="output" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <form class="prompt" id="command-form" autocomplete="off">
+              <label for="command-input" class="prompt__label" id="prompt-label">guest@lucas:~$</label>
+              <input
+                id="command-input"
+                name="command"
+                type="text"
+                enterkeyhint="send"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                aria-label="Digite um comando"
+              />
+            </form>
+          </div>
+        </section>
+
+        <aside class="pane pane--side" aria-labelledby="side-title">
+          <h2 class="pane__title" id="side-title">1:resumo</h2>
+          <div class="pane__body" id="side-body"></div>
+        </aside>
+      </div>
+
+      <nav class="statusbar" id="statusbar" aria-label="Seções do portfólio">
+        <span class="statusbar__session">[lucas]</span>
+        <div class="statusbar__windows" id="windows"></div>
+        <div class="statusbar__right">
+          <span class="statusbar__prefix" id="prefix" hidden>^B</span>
+          <button type="button" class="status-btn" id="lang-toggle"></button>
+          <button type="button" class="status-btn" id="theme-toggle"></button>
+          <time class="statusbar__clock" id="clock"></time>
         </div>
-        <span class="window-title">guest@portfolio — bash</span>
-      </div>
-
-      <main
-        class="terminal"
-        id="screen"
-        aria-label="Portfolio em formato de terminal"
-      >
-        <pre class="ascii" aria-label="Arte ASCII do terminal"></pre>
-        <div id="output"></div>
-        <form class="prompt" id="command-form" autocomplete="off">
-          <label for="command-input" class="prompt__label">
-            <span>[</span><span class="prompt__user">guest</span><span>@</span
-            ><span class="prompt__host">portfolio</span><span> ~]</span
-            ><span class="prompt__dollar"> $</span>
-          </label>
-          <input
-            id="command-input"
-            name="command"
-            type="text"
-            inputmode="text"
-            aria-label="Digite um comando"
-            spellcheck="false"
-            autofocus
-          />
-        </form>
-      </main>
-
-      <div class="status-bar">
-        <span class="status-bar__info">bash · UTF-8 · v2.0</span>
-        <time
-          class="status-bar__clock"
-          id="clock"
-          aria-label="Horário atual"
-        ></time>
-      </div>
+      </nav>
     </div>
 
-    <script src="script.js"></script>
+    <noscript>
+      <div class="noscript">
+        <p><strong>Lucas Bandeira de Freitas</strong>, Cloud &amp; Infraestrutura de TI, Imperatriz (MA).</p>
+        <p>Suporte de TI no Armazém Cruzeiro do Sul (nov 2025 – atual).</p>
+        <p>
+          <a href="assets/cv/lucas-bandeira-de-freitas-cv.pdf">Currículo (PDF)</a> ·
+          <a href="https://www.linkedin.com/in/lucasbandeirafre">LinkedIn</a> ·
+          <a href="https://github.com/luquitros">GitHub</a> ·
+          <a href="mailto:lucas_bandeirafreitas@outlook.com">lucas_bandeirafreitas@outlook.com</a>
+        </p>
+      </div>
+    </noscript>
+
+    <script src="js/content.js"></script>
+    <script src="js/terminal.js"></script>
   </body>
 </html>

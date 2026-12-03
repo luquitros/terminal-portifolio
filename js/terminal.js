@@ -1,0 +1,1837 @@
+/*
+ * Terminal portfolio: motor do terminal (sem dependências).
+ * O conteúdo fica em js/content.js.
+ */
+(() => {
+  "use strict";
+
+  const C = window.PORTFOLIO;
+  const P = C.person;
+  const HOME = `/home/${P.host}`;
+
+  /* ------------------------------------------------------------------ */
+  /* Ambiente                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const store = {
+    get(key, fallback) {
+      try {
+        const raw = localStorage.getItem(`tp:${key}`);
+        return raw === null ? fallback : JSON.parse(raw);
+      } catch {
+        return fallback;
+      }
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem(`tp:${key}`, JSON.stringify(value));
+      } catch {
+        /* modo privado: segue sem salvar */
+      }
+    },
+  };
+
+  const media = (q) => (window.matchMedia ? window.matchMedia(q).matches : false);
+  const REDUCED_MOTION = media("(prefers-reduced-motion: reduce)");
+  const TOUCH = media("(pointer: coarse)");
+
+  const THEMES = {
+    petrol: "#0b1d23",
+    graphite: "#0d1117",
+    phosphor: "#061208",
+    paper: "#eef1ee",
+  };
+  const LANGS = ["pt", "en"];
+
+  function detectLang() {
+    const fromUrl = new URLSearchParams(location.search).get("lang");
+    if (LANGS.includes(fromUrl)) return fromUrl;
+    const saved = store.get("lang");
+    if (LANGS.includes(saved)) return saved;
+    const first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    return first.toLowerCase().startsWith("pt") ? "pt" : "en";
+  }
+
+  const savedHistory = store.get("history", []);
+  const state = {
+    lang: detectLang(),
+    theme: THEMES[store.get("theme")] ? store.get("theme") : "petrol",
+    cwd: [],
+    history: Array.isArray(savedHistory) ? savedHistory.slice(-100) : [],
+    hIdx: null,
+    draft: "",
+    since: Date.now(),
+    window: null,
+    prefixTimer: null,
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* DOM                                                                 */
+  /* ------------------------------------------------------------------ */
+
+  const $ = (sel) => document.querySelector(sel);
+  const screen = $("#screen");
+  const output = $("#output");
+  const form = $("#command-form");
+  const input = $("#command-input");
+  const promptLabel = $("#prompt-label");
+  const sideBody = $("#side-body");
+  const windowsEl = $("#windows");
+  const langBtn = $("#lang-toggle");
+  const themeBtn = $("#theme-toggle");
+  const prefixEl = $("#prefix");
+  const clockEl = $("#clock");
+  const shellTitle = $("#shell-title");
+  const sideTitle = $("#side-title");
+  const metaTheme = $('meta[name="theme-color"]');
+
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (v == null || v === false) continue;
+        if (k === "class") el.className = v;
+        else el.setAttribute(k, v === true ? "" : v);
+      }
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : String(kid));
+    }
+    return el;
+  }
+
+  const span = (cls, ...kids) => h("span", { class: cls }, ...kids);
+  const ln = (...kids) => h("div", { class: "ln" }, ...kids);
+  const lnc = (cls, ...kids) => h("div", { class: `ln ${cls}` }, ...kids);
+  const blank = () => h("div", { class: "ln", "aria-hidden": "true" });
+  const para = (text) => h("p", { class: "ln prose" }, text);
+
+  function cmd(command, label = command, extra = "") {
+    return h(
+      "button",
+      { type: "button", class: `cmd ${extra}`.trim(), "data-cmd": command, title: `${T("run")}: ${command}` },
+      label,
+    );
+  }
+
+  function ext(href, label) {
+    const isWeb = /^https?:/.test(href);
+    const text = label ?? href.replace(/^mailto:/, "").replace(/^https?:\/\/(www\.)?/, "");
+    return h("a", { class: "link", href, target: isWeb ? "_blank" : null, rel: isWeb ? "noopener noreferrer" : null }, text);
+  }
+
+  function download(label) {
+    return h("a", { class: "link", href: P.cv, download: "Lucas-Bandeira-de-Freitas-CV.pdf" }, label);
+  }
+
+  function dl(rows, cls = "") {
+    return h(
+      "dl",
+      { class: `dl ${cls}`.trim() },
+      rows.filter(Boolean).map(([k, v]) => [h("dt", null, k), h("dd", null, v)]),
+    );
+  }
+
+  const bullets = (items) => h("ul", { class: "bullets" }, items.map((i) => h("li", null, i)));
+  const cmdRow = (list) => list.flatMap((c, i) => (i ? ["   ", cmd(c)] : [cmd(c)]));
+
+  /* ------------------------------------------------------------------ */
+  /* Idioma                                                              */
+  /* ------------------------------------------------------------------ */
+
+  const L = (v) =>
+    v && typeof v === "object" && !Array.isArray(v) && ("pt" in v || "en" in v) ? v[state.lang] ?? v.pt : v;
+
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  const UI = {
+    pt: {
+      locale: "pt-BR",
+      htmlLang: "pt-BR",
+      envLang: "pt_BR.UTF-8",
+      title: `${P.name} | Cloud & Infraestrutura de TI`,
+      input: "Digite um comando",
+      shellPane: "terminal",
+      sidePane: "resumo",
+      nav: "Seções do portfólio",
+      langToggle: "Mudar o idioma para inglês",
+      themeToggle: (t) => `Tema atual: ${t}. Clique para trocar`,
+      run: "Executar",
+      bootDone: "Iniciando o shell do portfólio...",
+      skipBoot: "qualquer tecla pula",
+      lastLogin: (d) => `Último acesso: ${d}`,
+      firstLogin: "Primeira visita por aqui. Bem-vindo!",
+      hint: () => ["Digite ", cmd("help"), " para ver os comandos ou use as abas na barra de baixo."],
+      startWith: "Comece por:",
+      next: "Veja também:",
+      groups: { portfolio: "Portfólio", files: "Arquivos", extras: "Extras", shell: "Terminal" },
+      keys: "Atalhos",
+      keyRows: [
+        ["↑ ↓", "comandos anteriores"],
+        ["Tab", "completar comando ou arquivo"],
+        ["Ctrl+L", "limpar a tela"],
+        ["Ctrl+C", "cancelar a linha"],
+        ["Ctrl+B 0–6", "trocar de aba, como no tmux"],
+        ["!!", "repetir o último comando"],
+      ],
+      helpFor: (name) => `Uso de ${name}`,
+      aliases: "também:",
+      notFound: (n) => `${n}: comando não encontrado`,
+      didYouMean: "Você quis dizer",
+      tryHelp: () => ["Digite ", cmd("help"), " para ver a lista de comandos."],
+      isFileHint: (n) => `${n} é um arquivo. Para ler:`,
+      isDirHint: (n) => `${n} é uma pasta. Para entrar:`,
+      noSuch: (c, p) => `${c}: ${p}: arquivo ou pasta não encontrado`,
+      notDir: (c, p) => `${c}: ${p}: não é uma pasta`,
+      isDir: (c, p) => `${c}: ${p}: é uma pasta`,
+      denied: (c, p) => `${c}: ${p}: permissão negada. Este portfólio fica em ~`,
+      catUsage: () => ["uso: cat <arquivo>. Para ver os arquivos: ", cmd("ls")],
+      eventNotFound: (e) => `${e}: evento não encontrado no histórico`,
+      crash: "Esse comando falhou. Tente de novo ou digite help.",
+      inProgress: "em andamento",
+      current: "atual",
+      projectsIntro: (n) => `${n} projetos. Clique no nome ou digite projetos <n> para ver os detalhes.`,
+      projectMissing: (a) => `Não há projeto "${a}".`,
+      seeAll: "Veja a lista:",
+      code: "código:",
+      prev: "anterior:",
+      nextProject: "próximo:",
+      education: "Formação",
+      certs: "Cursos e certificações",
+      languages: "Idiomas",
+      copy: "copiar",
+      cvLabel: "currículo",
+      cvLink: "baixar PDF (em inglês)",
+      opening: "Abrindo o currículo em uma nova aba. Se ela não abrir, use os links abaixo.",
+      cvMeta: "PDF de 2 páginas, em inglês.",
+      cvOpen: "abrir PDF",
+      cvDownload: "baixar PDF",
+      cvHere: "Ou leia aqui mesmo:",
+      cvBinary: "resume.pdf: documento PDF, 2 páginas, em inglês",
+      copying: "Copiando...",
+      copied: (v) => `Copiado: ${v}`,
+      copyFail: "Não foi possível copiar. Selecione o texto e use Ctrl+C.",
+      copyUsage: () => ["uso: copiar <email|linkedin|github>. Exemplo: ", cmd("copiar email")],
+      openUsage: () => ["uso: abrir <github|linkedin|email|cv>. Exemplo: ", cmd("abrir github")],
+      openingTarget: (t) => `Abrindo ${t}...`,
+      langNow: "Idioma atual: português.",
+      langSet: "Idioma alterado para português.",
+      langUsage: "uso: idioma <pt|en>",
+      themeNow: (t) => `Tema atual: ${t}. Escolha outro:`,
+      themeSet: (t) => `Tema alterado para ${t}.`,
+      themeUsage: (t) => `Tema "${t}" não existe. Opções:`,
+      historyEmpty: "O histórico está vazio.",
+      historyCleared: "Histórico apagado.",
+      whoami: () => ["(o dono desta máquina é o Lucas: ", cmd("sobre"), ")"],
+      sudo1: "[sudo] senha para guest:",
+      sudo2: "guest não está no arquivo sudoers.",
+      sudo3: () => ["Quem tem acesso root aqui é o Lucas: ", cmd("contato")],
+      exit: () => ["Não há para onde sair. Antes de ir, leve o currículo: ", cmd("curriculo")],
+      rm: "rm: operação não permitida. Esta máquina é monitorada por Prometheus e Grafana.",
+      ping: () => ["Para receber resposta, mande um e-mail ou chame no LinkedIn: ", cmd("contato")],
+      reposLoading: "Consultando api.github.com...",
+      reposError: (e) => `Não foi possível falar com o GitHub agora (${e}).`,
+      reposFallback: "Veja direto em",
+      reposEmpty: "Nenhum repositório público encontrado.",
+      reposIntro: (n) => `${plural(n, "repositório público", "repositórios públicos")}, do mais recente ao mais antigo:`,
+      updated: (d) => `atualizado em ${d}`,
+      traceTitle: "traceroute para cloud-infra, 30 saltos no máximo",
+      here: "você está aqui",
+      nextHop: "próximo salto: Cloud & Infraestrutura de TI",
+      career: (y, m) => `${plural(y, "ano", "anos")} e ${plural(m, "mês", "meses")} de carreira`,
+      since: (d) => `desde ${d}`,
+      side: {
+        focus: "foco",
+        now: "atual",
+        base: "base",
+        study: "estudo",
+        cert: "cert",
+        langs: "idiomas",
+        stack: "stack",
+        links: "links",
+        cv: "currículo (PDF)",
+      },
+      readme: () => [
+        para(`Este terminal é o portfólio de ${P.name}.`),
+        blank(),
+        ln("Comece por: ", ...cmdRow(["sobre", "experiencia", "projetos", "curriculo"])),
+        ln("Lista completa de comandos: ", cmd("help")),
+        ln("In English: ", cmd("lang en")),
+      ],
+    },
+    en: {
+      locale: "en-US",
+      htmlLang: "en",
+      envLang: "en_US.UTF-8",
+      title: `${P.name} | Cloud & IT Infrastructure`,
+      input: "Type a command",
+      shellPane: "terminal",
+      sidePane: "summary",
+      nav: "Portfolio sections",
+      langToggle: "Switch language to Portuguese",
+      themeToggle: (t) => `Current theme: ${t}. Click to change`,
+      run: "Run",
+      bootDone: "Starting portfolio shell...",
+      skipBoot: "press any key to skip",
+      lastLogin: (d) => `Last login: ${d}`,
+      firstLogin: "First visit here. Welcome!",
+      hint: () => ["Type ", cmd("help"), " to see the commands, or use the tabs in the bottom bar."],
+      startWith: "Start with:",
+      next: "See also:",
+      groups: { portfolio: "Portfolio", files: "Files", extras: "Extras", shell: "Terminal" },
+      keys: "Shortcuts",
+      keyRows: [
+        ["↑ ↓", "previous commands"],
+        ["Tab", "complete a command or file"],
+        ["Ctrl+L", "clear the screen"],
+        ["Ctrl+C", "cancel the line"],
+        ["Ctrl+B 0–6", "switch tabs, like tmux"],
+        ["!!", "repeat the last command"],
+      ],
+      helpFor: (name) => `Usage of ${name}`,
+      aliases: "also:",
+      notFound: (n) => `${n}: command not found`,
+      didYouMean: "Did you mean",
+      tryHelp: () => ["Type ", cmd("help"), " for the list of commands."],
+      isFileHint: (n) => `${n} is a file. To read it:`,
+      isDirHint: (n) => `${n} is a folder. To open it:`,
+      noSuch: (c, p) => `${c}: ${p}: no such file or folder`,
+      notDir: (c, p) => `${c}: ${p}: not a folder`,
+      isDir: (c, p) => `${c}: ${p}: is a folder`,
+      denied: (c, p) => `${c}: ${p}: permission denied. This portfolio lives in ~`,
+      catUsage: () => ["usage: cat <file>. To see the files: ", cmd("ls")],
+      eventNotFound: (e) => `${e}: event not found in history`,
+      crash: "That command failed. Try again or type help.",
+      inProgress: "in progress",
+      current: "current",
+      projectsIntro: (n) => `${n} projects. Click a name or type projects <n> for details.`,
+      projectMissing: (a) => `There is no project "${a}".`,
+      seeAll: "See the list:",
+      code: "code:",
+      prev: "previous:",
+      nextProject: "next:",
+      education: "Education",
+      certs: "Courses & certifications",
+      languages: "Languages",
+      copy: "copy",
+      cvLabel: "resume",
+      cvLink: "download PDF",
+      opening: "Opening the resume in a new tab. If it doesn't open, use the links below.",
+      cvMeta: "2-page PDF.",
+      cvOpen: "open PDF",
+      cvDownload: "download PDF",
+      cvHere: "Or read it right here:",
+      cvBinary: "resume.pdf: PDF document, 2 pages",
+      copying: "Copying...",
+      copied: (v) => `Copied: ${v}`,
+      copyFail: "Couldn't copy. Select the text and press Ctrl+C.",
+      copyUsage: () => ["usage: copy <email|linkedin|github>. Example: ", cmd("copy email")],
+      openUsage: () => ["usage: open <github|linkedin|email|cv>. Example: ", cmd("open github")],
+      openingTarget: (t) => `Opening ${t}...`,
+      langNow: "Current language: English.",
+      langSet: "Language set to English.",
+      langUsage: "usage: lang <pt|en>",
+      themeNow: (t) => `Current theme: ${t}. Pick another:`,
+      themeSet: (t) => `Theme set to ${t}.`,
+      themeUsage: (t) => `There is no "${t}" theme. Options:`,
+      historyEmpty: "History is empty.",
+      historyCleared: "History cleared.",
+      whoami: () => ["(this machine belongs to Lucas: ", cmd("about"), ")"],
+      sudo1: "[sudo] password for guest:",
+      sudo2: "guest is not in the sudoers file.",
+      sudo3: () => ["Lucas is the one with root here: ", cmd("contact")],
+      exit: () => ["There's nowhere to exit to. Before you go, grab the resume: ", cmd("resume")],
+      rm: "rm: operation not permitted. This machine is monitored by Prometheus and Grafana.",
+      ping: () => ["For a reply, send an email or a LinkedIn message: ", cmd("contact")],
+      reposLoading: "Querying api.github.com...",
+      reposError: (e) => `Couldn't reach GitHub right now (${e}).`,
+      reposFallback: "See them at",
+      reposEmpty: "No public repositories found.",
+      reposIntro: (n) => `${plural(n, "public repository", "public repositories")}, most recent first:`,
+      updated: (d) => `updated ${d}`,
+      traceTitle: "traceroute to cloud-infra, 30 hops max",
+      here: "you are here",
+      nextHop: "next hop: Cloud & IT Infrastructure",
+      career: (y, m) => `${plural(y, "year", "years")}, ${plural(m, "month", "months")} of career`,
+      since: (d) => `since ${d}`,
+      side: {
+        focus: "focus",
+        now: "now",
+        base: "based",
+        study: "study",
+        cert: "cert",
+        langs: "langs",
+        stack: "stack",
+        links: "links",
+        cv: "resume (PDF)",
+      },
+      readme: () => [
+        para(`This terminal is ${P.name}'s portfolio.`),
+        blank(),
+        ln("Start with: ", ...cmdRow(["about", "experience", "projects", "resume"])),
+        ln("Full list of commands: ", cmd("help")),
+        ln("Em português: ", cmd("lang pt")),
+      ],
+    },
+  };
+
+  function T(key, ...args) {
+    const v = UI[state.lang][key] ?? UI.pt[key];
+    return typeof v === "function" ? v(...args) : v;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Arte ASCII                                                          */
+  /* ------------------------------------------------------------------ */
+
+  const BANNER = [
+    "██╗     ██╗   ██╗ ██████╗ █████╗ ███████╗",
+    "██║     ██║   ██║██╔════╝██╔══██╗██╔════╝",
+    "██║     ██║   ██║██║     ███████║███████╗",
+    "██║     ██║   ██║██║     ██╔══██║╚════██║",
+    "███████╗╚██████╔╝╚██████╗██║  ██║███████║",
+    "╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚══════╝",
+  ];
+
+  const RACK = [
+    "┌──────────────────┐",
+    "│ ━━━━ ━━━━    • • │",
+    "├──────────────────┤",
+    "│ ━━━━ ━━━━    • • │",
+    "├──────────────────┤",
+    "│ ▒▒▒▒▒▒▒▒▒    • • │",
+    "├──────────────────┤",
+    "│ ━━━━ ━━━━    • • │",
+    "├──────────────────┤",
+    "│ ━━━━ ━━━━    • • │",
+    "└──────────────────┘",
+  ];
+
+  // Agrupa caracteres consecutivos da mesma classe em <span>s.
+  function paint(lines, classify) {
+    return lines.map((row, r) => {
+      const parts = [];
+      let cls = null;
+      let buf = "";
+      [...row].forEach((ch, c) => {
+        const k = classify(ch, r, c);
+        if (k !== cls && buf) {
+          parts.push(cls ? span(cls, buf) : buf);
+          buf = "";
+        }
+        cls = k;
+        buf += ch;
+      });
+      if (buf) parts.push(cls ? span(cls, buf) : buf);
+      return [...parts, "\n"];
+    });
+  }
+
+  // Desenha o "█" do banner como retângulos SVG: sem emendas entre blocos,
+  // com a sombra do estilo ANSI Shadow como uma camada deslocada.
+  function bannerNode() {
+    const NS = "http://www.w3.org/2000/svg";
+    const W = 6;
+    const H = 12;
+    const runs = [];
+    BANNER.forEach((row, r) => {
+      for (let c = 0; c < row.length; ) {
+        if (row[c] !== "█") {
+          c++;
+          continue;
+        }
+        const start = c;
+        while (row[c] === "█") c++;
+        runs.push([start, r, c - start]);
+      }
+    });
+    const cols = Math.max(...runs.map(([c, , len]) => c + len));
+    const rows = Math.max(...runs.map(([, r]) => r)) + 1;
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "banner");
+    svg.setAttribute("viewBox", `0 0 ${cols * W + 3} ${rows * H + 4}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", P.name);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    for (const [cls, dx, dy] of [["shade", 3, 4], ["fill", 0, 0]]) {
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("class", cls);
+      for (const [c, r, len] of runs) {
+        const rect = document.createElementNS(NS, "rect");
+        rect.setAttribute("x", c * W + dx);
+        rect.setAttribute("y", r * H + dy);
+        rect.setAttribute("width", len * W);
+        rect.setAttribute("height", H);
+        g.append(rect);
+      }
+      svg.append(g);
+    }
+    return svg;
+  }
+
+  function rackNode() {
+    let led = 0;
+    return h(
+      "pre",
+      { class: "rack", "aria-hidden": "true" },
+      paint(RACK, (ch) => {
+        if (ch === "•") return led++ % 2 ? "led-act" : "led-ok";
+        if (ch === "━") return "bay";
+        if (ch === "▒") return "vent";
+        return ch === " " ? null : "edge";
+      }),
+    );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Seções do portfólio                                                 */
+  /* ------------------------------------------------------------------ */
+
+  const n = (id) => nameOf(byId[id]);
+  const currentJob = () => C.experience.find((e) => e.current) || C.experience[0];
+
+  function renderAbout() {
+    return [
+      lnc("em", P.name),
+      lnc("acc", L(P.role)),
+      lnc("dim", L(P.location)),
+      blank(),
+      L(P.bio).flatMap((p, i) => (i ? [blank(), para(p)] : [para(p)])),
+      blank(),
+      ln(span("dim", T("next")), " ", cmdRow([n("experience"), n("projects"), n("resume")])),
+    ];
+  }
+
+  function jobNode(e) {
+    return h(
+      "div",
+      { class: "job" },
+      h("div", { class: `job__when ${e.current ? "acc" : "dim"}` }, L(e.period)),
+      h(
+        "div",
+        { class: "job__what" },
+        lnc("em", L(e.title)),
+        lnc("dim", e.mode ? `${e.company}, ${L(e.mode)}` : e.company),
+        bullets(L(e.bullets)),
+      ),
+    );
+  }
+
+  function renderExperience() {
+    return [
+      h("div", { class: "timeline" }, C.experience.map(jobNode)),
+      blank(),
+      ln(span("dim", T("next")), " ", cmdRow([n("skills"), n("projects"), n("education")])),
+    ];
+  }
+
+  function renderSkills() {
+    return [dl(C.skills.map((g) => [L(g.group), L(g.items).join(", ")]), "dl--skills")];
+  }
+
+  function findProject(arg) {
+    const a = String(arg).toLowerCase().replace(/\.md$/, "");
+    if (/^\d+$/.test(a)) return Number(a) >= 1 && Number(a) <= C.projects.length ? Number(a) - 1 : -1;
+    return C.projects.findIndex((p) => p.slug === a || p.slug.startsWith(a));
+  }
+
+  function renderProjects() {
+    const name = n("projects");
+    return [
+      lnc("dim", T("projectsIntro", C.projects.length)),
+      blank(),
+      h(
+        "div",
+        { class: "projects" },
+        C.projects.map((p, i) =>
+          h(
+            "div",
+            { class: "project" },
+            ln(span("dim idx", `[${i + 1}]`), cmd(`${name} ${i + 1}`, L(p.name), "cmd--strong")),
+            p.highlight ? lnc("acc indent", `↳ ${L(p.highlight)}`) : null,
+            lnc("dim indent", p.stack),
+            h("p", { class: "ln indent prose" }, L(p.bullets)[0]),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  function renderProject(i) {
+    const p = C.projects[i];
+    const name = n("projects");
+    const nav = [];
+    if (i > 0) nav.push(span("dim", T("prev")), " ", cmd(`${name} ${i}`), "   ");
+    if (i < C.projects.length - 1) nav.push(span("dim", T("nextProject")), " ", cmd(`${name} ${i + 2}`), "   ");
+    nav.push(cmd(name, `${name}`));
+    return [
+      lnc("em", L(p.name)),
+      p.context ? lnc("acc", L(p.context)) : null,
+      lnc("dim", p.stack),
+      blank(),
+      bullets(L(p.bullets)),
+      p.link ? [blank(), ln(span("dim", T("code")), " ", ext(p.link))] : null,
+      blank(),
+      ln(nav),
+    ];
+  }
+
+  function renderEducation() {
+    return [
+      lnc("h", T("education")),
+      C.education.map((e) =>
+        h(
+          "div",
+          { class: "job" },
+          h("div", { class: "job__when dim" }, e.period),
+          h(
+            "div",
+            { class: "job__what" },
+            ln(span("em", L(e.title)), e.status ? [" ", span("acc", `(${L(e.status)})`)] : null),
+            lnc("dim", e.school),
+          ),
+        ),
+      ),
+      blank(),
+      lnc("h", T("certs")),
+      C.certifications.map((c) => ln(span("em", c.name))),
+      blank(),
+      lnc("h", T("languages")),
+      dl(C.languages.map((l) => [L(l.name), L(l.level)]), "dl--tight"),
+    ];
+  }
+
+  function renderContact() {
+    return [
+      dl([
+        ["e-mail", [ext(`mailto:${P.email}`, P.email), "  ", cmd(`${n("copy")} email`, `[${T("copy")}]`, "cmd--quiet")]],
+        ["linkedin", ext(P.linkedin)],
+        ["github", ext(P.github)],
+        [T("cvLabel"), download(T("cvLink"))],
+      ]),
+    ];
+  }
+
+  function renderResume(args, ctx) {
+    const lines = [];
+    if (ctx.gesture) {
+      window.open(P.cv, "_blank", "noopener");
+      lines.push(lnc("ok", T("opening")));
+    }
+    lines.push(
+      lnc("dim", T("cvMeta")),
+      ln(ext(P.cv, T("cvOpen")), "   ", download(T("cvDownload"))),
+      blank(),
+      ln(span("dim", T("cvHere")), " ", cmdRow([n("about"), n("experience"), n("projects")])),
+    );
+    return lines;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sistema de arquivos virtual                                         */
+  /* ------------------------------------------------------------------ */
+
+  const dir = (children) => ({ type: "dir", children });
+  const file = (render) => ({ type: "file", render });
+
+  const FS = dir({
+    "README.md": file(() => T("readme")),
+    "about.txt": file(renderAbout),
+    "contact.txt": file(renderContact),
+    "education.txt": file(renderEducation),
+    "skills.txt": file(renderSkills),
+    "resume.pdf": file(() => [
+      ln(T("cvBinary")),
+      ln(span("dim", "→"), " ", cmd(n("resume")), "   ", download(T("cvDownload"))),
+    ]),
+    experience: dir(Object.fromEntries(C.experience.map((e) => [e.file, file(() => [jobNode(e)])]))),
+    projects: dir(Object.fromEntries(C.projects.map((p, i) => [`${p.slug}.md`, file(() => renderProject(i))]))),
+  });
+
+  const cwdLabel = (segs = state.cwd) => (segs.length ? `~/${segs.join("/")}` : "~");
+  const absLabel = (segs) => `~/${segs.join("/")}`;
+
+  function nodeAt(segs) {
+    let node = FS;
+    for (const s of segs) {
+      if (node.type !== "dir" || !Object.hasOwn(node.children, s)) return null;
+      node = node.children[s];
+    }
+    return node;
+  }
+
+  // Devolve { node, path } | { denied: true } | null
+  function resolve(p) {
+    let segs;
+    if (p === "~" || p.startsWith("~/")) segs = p.slice(1).split("/");
+    else if (p.startsWith("/")) {
+      const abs = p.split("/").filter(Boolean);
+      if (abs[0] === "home" && abs[1] === P.host) segs = abs.slice(2);
+      else if (abs.length <= 1) return { denied: true };
+      else return null;
+    } else segs = [...state.cwd, ...p.split("/")];
+
+    const out = [];
+    for (const s of segs) {
+      if (!s || s === ".") continue;
+      if (s === "..") {
+        if (!out.length) return { denied: true };
+        out.pop();
+      } else out.push(s);
+    }
+    const node = nodeAt(out);
+    return node ? { node, path: out } : null;
+  }
+
+  function fsError(command, p, r) {
+    if (r && r.denied) return lnc("err", T("denied", command, p));
+    return lnc("err", T("noSuch", command, p));
+  }
+
+  function entryButton(name, node, segs) {
+    const abs = absLabel([...segs, name]);
+    return node.type === "dir"
+      ? cmd(`cd ${abs} && ls`, `${name}/`, "cmd--dir")
+      : cmd(`cat ${abs}`, name, "cmd--file");
+  }
+
+  function completePath(partial, { dirsOnly = false } = {}) {
+    const slash = partial.lastIndexOf("/");
+    const dirPart = slash >= 0 ? partial.slice(0, slash + 1) : "";
+    const base = slash >= 0 ? partial.slice(slash + 1) : partial;
+    const r = dirPart ? resolve(dirPart) : { node: nodeAt(state.cwd), path: state.cwd };
+    if (!r || r.denied || r.node.type !== "dir") return [];
+    return Object.entries(r.node.children)
+      .filter(([name, node]) => name.startsWith(base) && (!dirsOnly || node.type === "dir"))
+      .map(([name, node]) => dirPart + name + (node.type === "dir" ? "/" : ""));
+  }
+
+  function treeLines(node, prefix, segs) {
+    const entries = Object.entries(node.children);
+    return entries.flatMap(([name, child], i) => {
+      const last = i === entries.length - 1;
+      const row = ln(span("dim", prefix + (last ? "└── " : "├── ")), entryButton(name, child, segs));
+      return child.type === "dir"
+        ? [row, ...treeLines(child, prefix + (last ? "    " : "│   "), [...segs, name])]
+        : [row];
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* GitHub e extras                                                     */
+  /* ------------------------------------------------------------------ */
+
+  async function fetchRepos() {
+    const key = "tp:repos";
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(key));
+      if (Array.isArray(cached)) return cached;
+    } catch {
+      /* sem cache */
+    }
+    const user = P.github.replace(/\/+$/, "").split("/").pop();
+    const res = await fetch(`https://api.github.com/users/${user}/repos?sort=pushed&per_page=30`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const repos = (await res.json())
+      .filter((r) => !r.fork && !r.archived)
+      .slice(0, 8)
+      .map((r) => ({ name: r.name, url: r.html_url, desc: r.description, lang: r.language, pushed: r.pushed_at }));
+    try {
+      sessionStorage.setItem(key, JSON.stringify(repos));
+    } catch {
+      /* ignora */
+    }
+    return repos;
+  }
+
+  function renderRepos() {
+    const box = h("div", { class: "async" }, lnc("dim", T("reposLoading")));
+    const fmt = (d) => new Date(d).toLocaleDateString(T("locale"), { day: "2-digit", month: "short", year: "numeric" });
+    fetchRepos()
+      .then((repos) => {
+        if (!repos.length) {
+          box.replaceChildren(lnc("dim", T("reposEmpty")), ln(span("dim", T("reposFallback")), " ", ext(P.github)));
+          return;
+        }
+        box.replaceChildren(
+          lnc("dim", T("reposIntro", repos.length)),
+          blank(),
+          ...repos.map((r) =>
+            h(
+              "div",
+              { class: "repo" },
+              ln(ext(r.url, r.name), r.lang ? ["  ", span("acc", r.lang)] : null),
+              r.desc ? h("p", { class: "ln indent prose" }, r.desc) : null,
+              lnc("dim indent", T("updated", fmt(r.pushed))),
+            ),
+          ),
+        );
+      })
+      .catch((err) => {
+        box.replaceChildren(
+          lnc("err", T("reposError", err.message || "offline")),
+          ln(span("dim", T("reposFallback")), " ", ext(P.github)),
+        );
+      })
+      .finally(() => keepPromptInView());
+    return [box];
+  }
+
+  function slugHost(s) {
+    return s
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function renderTraceroute() {
+    // Do emprego mais antigo ao atual; a faculdade (2025) entra antes do emprego atual.
+    const jobs = [...C.experience].reverse();
+    const hops = jobs.map((e) => ({
+      host: slugHost(e.company),
+      when: L(e.period).split(" – ")[0],
+      what: L(e.title),
+      here: e.current,
+    }));
+    const edu = C.education[0];
+    if (edu) {
+      const at = Math.max(0, hops.findIndex((x) => x.here));
+      hops.splice(at, 0, { host: `${slugHost(edu.school)}.edu`, when: edu.period.split(" – ")[0], what: L(edu.title) });
+    }
+    const w = Math.max(...hops.map((x) => x.host.length)) + 2;
+    return [
+      lnc("dim", T("traceTitle")),
+      hops.map((x, i) =>
+        ln(
+          span("dim", String(i + 1).padStart(2)),
+          "  ",
+          span(x.here ? "acc" : "", x.host.padEnd(w)),
+          span("dim", x.when.padEnd(10)),
+          x.what,
+          x.here ? ["  ", span("acc", `← ${T("here")}`)] : null,
+        ),
+      ),
+      ln(span("dim", String(hops.length + 1).padStart(2)), "  ", span("dim", "* * *".padEnd(w + 10)), span("acc", T("nextHop"))),
+    ];
+  }
+
+  function careerSpan() {
+    const [y0, m0] = P.careerStart.split("-").map(Number);
+    const now = new Date();
+    const months = (now.getFullYear() - y0) * 12 + (now.getMonth() + 1 - m0);
+    return T("career", Math.floor(months / 12), months % 12);
+  }
+
+  function renderNeofetch() {
+    const job = currentJob();
+    const edu = C.education[0];
+    const packages = C.skills.reduce((sum, g) => sum + L(g.items).length, 0);
+    const first = C.experience[C.experience.length - 1];
+    const title = `guest@${P.host}`;
+    const info = h(
+      "div",
+      { class: "neofetch__info" },
+      ln(span("ok", "guest"), "@", span("link-c", P.host)),
+      lnc("dim", "─".repeat(title.length)),
+      dl(
+        [
+          ["os", L(P.role)],
+          ["host", L(P.location)],
+          ["uptime", `${careerSpan()} (${T("since", L(first.period).split(" – ")[0])})`],
+          ["shell", `${L(job.title)} @ ${job.company}`],
+          edu ? ["kernel", `${L(edu.title)} @ ${edu.school} (${edu.period})`] : null,
+          ["packages", `${packages} (skills)`],
+          ["cert", C.certifications.map((c) => c.name).join(", ")],
+          ["locale", C.languages.map((l) => `${l.code} (${L(l.short)})`).join(", ")],
+          ["theme", state.theme],
+          ["terminal", "tmux-web (html, css, js)"],
+        ],
+        "dl--neofetch",
+      ),
+      h(
+        "div",
+        { class: "swatches", "aria-hidden": "true" },
+        ["bg", "line", "dim", "fg", "acc", "ok", "link", "err"].map((c) => h("span", { class: `sw sw--${c}` })),
+      ),
+    );
+    return [h("div", { class: "neofetch" }, rackNode(), info)];
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Comandos                                                            */
+  /* ------------------------------------------------------------------ */
+
+  const DEFS = [];
+  const REG = new Map();
+  const byId = {};
+
+  const norm = (s) =>
+    String(s)
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase();
+
+  const nameOf = (d) => d.name[state.lang];
+
+  function def(d) {
+    DEFS.push(d);
+    byId[d.id] = d;
+    for (const name of new Set([d.name.pt, d.name.en, ...(d.aliases || [])])) REG.set(norm(name), d);
+  }
+
+  const desc = (pt, en) => ({ pt, en });
+
+  // Portfólio (cada um vira uma aba na barra do tmux)
+  def({
+    id: "about",
+    name: { pt: "sobre", en: "about" },
+    aliases: ["quem", "whois", "bio"],
+    group: "portfolio",
+    window: true,
+    desc: desc("quem sou e o que faço", "who I am and what I do"),
+    run: renderAbout,
+  });
+  def({
+    id: "experience",
+    name: { pt: "experiencia", en: "experience" },
+    aliases: ["exp", "trabalho", "work", "jobs"],
+    group: "portfolio",
+    window: true,
+    desc: desc("experiência profissional", "work experience"),
+    run: renderExperience,
+  });
+  def({
+    id: "skills",
+    name: { pt: "skills", en: "skills" },
+    aliases: ["habilidades", "stack", "tecnologias"],
+    group: "portfolio",
+    window: true,
+    desc: desc("tecnologias e ferramentas", "technologies and tools"),
+    run: renderSkills,
+  });
+  def({
+    id: "projects",
+    name: { pt: "projetos", en: "projects" },
+    aliases: ["proj", "portfolio"],
+    group: "portfolio",
+    window: true,
+    args: "[n]",
+    desc: desc("projetos; projetos 2 mostra um em detalhe", "projects; projects 2 shows one in detail"),
+    complete: (partial) => [
+      ...C.projects.map((_, i) => String(i + 1)),
+      ...C.projects.map((p) => p.slug),
+    ].filter((c) => c.startsWith(partial)),
+    run: (args) => {
+      if (!args[0]) return renderProjects();
+      const i = findProject(args[0]);
+      if (i < 0) {
+        return [lnc("err", T("projectMissing", args[0])), ln(span("dim", T("seeAll")), " ", cmd(n("projects")))];
+      }
+      return renderProject(i);
+    },
+  });
+  def({
+    id: "education",
+    name: { pt: "formacao", en: "education" },
+    aliases: ["edu", "certificacoes", "certs", "cursos", "courses", "idiomas", "languages"],
+    group: "portfolio",
+    window: true,
+    desc: desc("formação, certificações e idiomas", "education, certifications and languages"),
+    run: renderEducation,
+  });
+  def({
+    id: "contact",
+    name: { pt: "contato", en: "contact" },
+    aliases: ["email", "social", "links"],
+    group: "portfolio",
+    window: true,
+    desc: desc("e-mail, LinkedIn e GitHub", "email, LinkedIn and GitHub"),
+    run: renderContact,
+  });
+  def({
+    id: "resume",
+    name: { pt: "curriculo", en: "resume" },
+    aliases: ["cv", "pdf"],
+    group: "portfolio",
+    window: true,
+    desc: desc("abre o currículo em PDF", "opens the PDF resume"),
+    run: renderResume,
+  });
+
+  // Arquivos
+  def({
+    id: "ls",
+    name: { pt: "ls", en: "ls" },
+    aliases: ["dir", "ll"],
+    group: "files",
+    args: { pt: "[pasta]", en: "[folder]" },
+    desc: desc("lista os arquivos", "lists files"),
+    complete: (partial) => completePath(partial, { dirsOnly: true }),
+    run: (args) => {
+      const target = args.find((a) => !a.startsWith("-"));
+      const r = target ? resolve(target) : { node: nodeAt(state.cwd), path: state.cwd };
+      if (!r || r.denied) return [fsError("ls", target, r)];
+      if (r.node.type === "file") return [ln(cmd(`cat ${absLabel(r.path)}`, r.path[r.path.length - 1], "cmd--file"))];
+      return [
+        h(
+          "div",
+          { class: "ln ls" },
+          Object.entries(r.node.children).map(([name, node]) => entryButton(name, node, r.path)),
+        ),
+      ];
+    },
+  });
+  def({
+    id: "cd",
+    name: { pt: "cd", en: "cd" },
+    group: "files",
+    args: { pt: "[pasta]", en: "[folder]" },
+    desc: desc("entra em uma pasta", "changes folder"),
+    complete: (partial) => completePath(partial, { dirsOnly: true }),
+    run: (args) => {
+      const target = args[0] || "~";
+      if (target === "-") return [];
+      const r = resolve(target);
+      if (!r || r.denied) return [fsError("cd", target, r)];
+      if (r.node.type !== "dir") return [lnc("err", T("notDir", "cd", target))];
+      state.cwd = r.path;
+      renderPrompt();
+      return [];
+    },
+  });
+  def({
+    id: "cat",
+    name: { pt: "cat", en: "cat" },
+    aliases: ["less", "more", "open-file"],
+    group: "files",
+    args: { pt: "<arquivo>", en: "<file>" },
+    desc: desc("mostra um arquivo", "prints a file"),
+    complete: (partial) => completePath(partial),
+    run: (args) => {
+      if (!args.length) return [lnc("err", T("catUsage"))];
+      return args.flatMap((p, i) => {
+        const r = resolve(p);
+        const sep = i ? [blank()] : [];
+        if (!r || r.denied) return [...sep, fsError("cat", p, r)];
+        if (r.node.type === "dir") return [...sep, lnc("err", T("isDir", "cat", p))];
+        return [...sep, ...[r.node.render()].flat()];
+      });
+    },
+  });
+  def({
+    id: "tree",
+    name: { pt: "tree", en: "tree" },
+    group: "files",
+    desc: desc("mostra todas as pastas e arquivos", "shows every folder and file"),
+    complete: (partial) => completePath(partial, { dirsOnly: true }),
+    run: (args) => {
+      const r = args[0] ? resolve(args[0]) : { node: nodeAt(state.cwd), path: state.cwd };
+      if (!r || r.denied) return [fsError("tree", args[0], r)];
+      if (r.node.type !== "dir") return [lnc("err", T("notDir", "tree", args[0]))];
+      return [lnc("link-c", cwdLabel(r.path)), treeLines(r.node, "", r.path)];
+    },
+  });
+  def({
+    id: "pwd",
+    name: { pt: "pwd", en: "pwd" },
+    group: "files",
+    desc: desc("mostra a pasta atual", "prints the current folder"),
+    run: () => [ln([HOME, ...state.cwd].join("/"))],
+  });
+
+  // Extras
+  def({
+    id: "neofetch",
+    name: { pt: "neofetch", en: "neofetch" },
+    aliases: ["fastfetch", "screenfetch", "sysinfo"],
+    group: "extras",
+    desc: desc("resumo do sistema (ou seja, do Lucas)", "system summary (that is, Lucas)"),
+    run: renderNeofetch,
+  });
+  def({
+    id: "repos",
+    name: { pt: "repos", en: "repos" },
+    aliases: ["github", "gh"],
+    group: "extras",
+    desc: desc("repositórios recentes, direto da API do GitHub", "recent repositories, live from the GitHub API"),
+    run: renderRepos,
+  });
+  def({
+    id: "traceroute",
+    name: { pt: "traceroute", en: "traceroute" },
+    aliases: ["tracert", "trajetoria", "path", "timeline"],
+    group: "extras",
+    desc: desc("a trajetória até aqui, salto a salto", "the path so far, hop by hop"),
+    run: renderTraceroute,
+  });
+  const targets = () => ({ github: P.github, linkedin: P.linkedin, email: `mailto:${P.email}`, "e-mail": `mailto:${P.email}`, cv: P.cv, curriculo: P.cv, resume: P.cv });
+  def({
+    id: "open",
+    name: { pt: "abrir", en: "open" },
+    aliases: ["xdg-open"],
+    group: "extras",
+    args: { pt: "<alvo>", en: "<target>" },
+    desc: desc("abre github, linkedin, email ou cv", "opens github, linkedin, email or cv"),
+    complete: (partial) => ["github", "linkedin", "email", "cv"].filter((t) => t.startsWith(partial)),
+    run: (args, ctx) => {
+      const key = norm(args[0] || "");
+      const url = targets()[key];
+      if (!url) return [lnc("err", T("openUsage"))];
+      if (ctx.gesture) {
+        if (url.startsWith("mailto:")) location.href = url;
+        else window.open(url, "_blank", "noopener");
+      }
+      return [lnc("ok", T("openingTarget", key)), ln(ext(url))];
+    },
+  });
+  def({
+    id: "repo",
+    name: { pt: "repo", en: "repo" },
+    hidden: true,
+    desc: desc("abre o GitHub", "opens GitHub"),
+    run: (args, ctx) => byId.open.run(["github"], ctx),
+  });
+  def({
+    id: "copy",
+    name: { pt: "copiar", en: "copy" },
+    aliases: ["cp", "pbcopy"],
+    group: "extras",
+    args: { pt: "<alvo>", en: "<target>" },
+    desc: desc("copia email, linkedin ou github", "copies email, linkedin or github"),
+    complete: (partial) => ["email", "linkedin", "github"].filter((t) => t.startsWith(partial)),
+    run: (args) => {
+      const key = norm(args[0] || "");
+      const value = { email: P.email, "e-mail": P.email, linkedin: P.linkedin, github: P.github }[key];
+      if (!value) return [lnc("err", T("copyUsage"))];
+      const line = lnc("dim", T("copying"));
+      const fail = () => {
+        line.className = "ln err";
+        line.textContent = T("copyFail");
+      };
+      if (!navigator.clipboard) fail();
+      else {
+        navigator.clipboard.writeText(value).then(() => {
+          line.className = "ln ok";
+          line.textContent = T("copied", value);
+        }, fail);
+      }
+      return [line];
+    },
+  });
+
+  // Terminal
+  def({
+    id: "help",
+    name: { pt: "help", en: "help" },
+    aliases: ["ajuda", "?", "comandos", "commands", "man"],
+    group: "shell",
+    args: { pt: "[comando]", en: "[command]" },
+    desc: desc("esta lista", "this list"),
+    complete: (partial) => DEFS.filter((d) => !d.hidden).map(nameOf).filter((c) => c.startsWith(partial)),
+    run: (args) => {
+      if (args[0]) {
+        const d = REG.get(norm(args[0]));
+        if (!d) return notFound(args[0]);
+        const others = [...new Set([d.name.pt, d.name.en, ...(d.aliases || [])])].filter((x) => x !== nameOf(d));
+        return [
+          ln(cmd(nameOf(d)), d.args ? span("dim", ` ${L(d.args)}`) : null),
+          ln(L(d.desc)),
+          others.length ? lnc("dim", `${T("aliases")} ${others.join(", ")}`) : null,
+        ];
+      }
+      const groups = ["portfolio", "files", "extras", "shell"];
+      return [
+        groups.map((g, gi) => [
+          gi ? blank() : null,
+          lnc("h", T("groups")[g]),
+          dl(
+            DEFS.filter((d) => d.group === g && !d.hidden).map((d) => [
+              [cmd(nameOf(d)), d.args ? span("dim", ` ${L(d.args)}`) : null],
+              L(d.desc),
+            ]),
+            "dl--help",
+          ),
+        ]),
+        blank(),
+        lnc("h", T("keys")),
+        dl(T("keyRows"), "dl--help"),
+      ];
+    },
+  });
+  def({
+    id: "lang",
+    name: { pt: "idioma", en: "lang" },
+    aliases: ["language", "lingua"],
+    group: "shell",
+    args: "<pt|en>",
+    desc: desc("troca o idioma (pt ou en)", "switches language (pt or en)"),
+    complete: (partial) => LANGS.filter((l) => l.startsWith(partial)),
+    run: (args) => {
+      const v = norm(args[0] || "");
+      if (!v) return [ln(T("langNow")), ln(cmdRow(LANGS.map((l) => `${nameOf(byId.lang)} ${l}`)))];
+      if (!LANGS.includes(v)) return [lnc("err", T("langUsage"))];
+      setLang(v);
+      return [lnc("ok", T("langSet"))];
+    },
+  });
+  def({
+    id: "theme",
+    name: { pt: "tema", en: "theme" },
+    aliases: ["themes", "temas", "colors", "cores"],
+    group: "shell",
+    args: { pt: "[nome]", en: "[name]" },
+    desc: desc(`troca as cores: ${Object.keys(THEMES).join(", ")}`, `changes colors: ${Object.keys(THEMES).join(", ")}`),
+    complete: (partial) => Object.keys(THEMES).filter((t) => t.startsWith(partial)),
+    run: (args) => {
+      const v = norm(args[0] || "");
+      const options = () => ln(cmdRow(Object.keys(THEMES).map((t) => `${nameOf(byId.theme)} ${t}`)));
+      if (!v) return [ln(T("themeNow", state.theme)), options()];
+      if (!THEMES[v]) return [lnc("err", T("themeUsage", v)), options()];
+      setTheme(v);
+      return [lnc("ok", T("themeSet", v))];
+    },
+  });
+  def({
+    id: "history",
+    name: { pt: "historico", en: "history" },
+    group: "shell",
+    desc: desc("comandos já digitados; history -c apaga", "past commands; history -c clears them"),
+    run: (args) => {
+      if (args[0] === "-c") {
+        state.history = [];
+        store.set("history", []);
+        return [lnc("ok", T("historyCleared"))];
+      }
+      if (!state.history.length) return [lnc("dim", T("historyEmpty"))];
+      return state.history.map((c, i) => ln(span("dim", String(i + 1).padStart(4)), "  ", cmd(c)));
+    },
+  });
+  def({
+    id: "clear",
+    name: { pt: "limpar", en: "clear" },
+    aliases: ["cls", "reset"],
+    group: "shell",
+    desc: desc("limpa a tela (Ctrl+L)", "clears the screen (Ctrl+L)"),
+    run: () => {
+      output.replaceChildren();
+      return [];
+    },
+  });
+  def({
+    id: "banner",
+    name: { pt: "banner", en: "banner" },
+    aliases: ["logo"],
+    group: "shell",
+    desc: desc("mostra o banner de novo", "shows the banner again"),
+    run: () => [bannerNode(), lnc("em", P.name), lnc("acc", L(P.role))],
+  });
+  def({
+    id: "date",
+    name: { pt: "data", en: "date" },
+    group: "shell",
+    desc: desc("data e hora", "date and time"),
+    run: () => [ln(new Date().toLocaleString(T("locale"), { dateStyle: "full", timeStyle: "medium" }))],
+  });
+  def({
+    id: "echo",
+    name: { pt: "echo", en: "echo" },
+    group: "shell",
+    args: { pt: "<texto>", en: "<text>" },
+    desc: desc("repete o texto; entende $USER, $HOME...", "prints text; knows $USER, $HOME..."),
+    run: (args) => {
+      const env = {
+        USER: "guest",
+        HOME,
+        PWD: [HOME, ...state.cwd].join("/"),
+        SHELL: "/bin/bash",
+        LANG: T("envLang"),
+        THEME: state.theme,
+        HOSTNAME: P.host,
+      };
+      return [ln(args.join(" ").replace(/\$\{?(\w+)\}?/g, (m, k) => env[k] ?? ""))];
+    },
+  });
+  def({
+    id: "whoami",
+    name: { pt: "whoami", en: "whoami" },
+    group: "shell",
+    desc: desc("quem é você", "who you are"),
+    run: () => [ln("guest"), lnc("dim", T("whoami"))],
+  });
+  def({
+    id: "uname",
+    name: { pt: "uname", en: "uname" },
+    group: "shell",
+    desc: desc("informações do sistema", "system information"),
+    run: (args) => [ln(args.includes("-a") ? `Linux ${P.host} 6.12.0-imperatriz #2026 SMP x86_64 GNU/Linux` : "Linux")],
+  });
+  def({
+    id: "uptime",
+    name: { pt: "uptime", en: "uptime" },
+    group: "shell",
+    desc: desc("há quanto tempo a sessão está aberta", "how long this session has been open"),
+    run: () => {
+      const mins = Math.max(1, Math.round((Date.now() - state.since) / 60000));
+      const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      return [ln(` ${time} up ${mins} min, 1 user, load average: 0.04, 0.02, 0.00`), lnc("dim", careerSpan())];
+    },
+  });
+
+  // Easter eggs (fora do help)
+  def({ id: "sudo", name: { pt: "sudo", en: "sudo" }, aliases: ["su", "doas"], hidden: true, run: () => [lnc("dim", T("sudo1")), lnc("err", T("sudo2")), ln(T("sudo3"))] });
+  def({ id: "exit", name: { pt: "exit", en: "exit" }, aliases: ["logout", "quit", "sair", ":q", ":wq"], hidden: true, run: () => [lnc("dim", "logout"), ln(T("exit"))] });
+  def({ id: "rm", name: { pt: "rm", en: "rm" }, aliases: ["rmdir", "mv", "chmod", "shutdown", "reboot"], hidden: true, run: () => [lnc("err", T("rm"))] });
+  def({
+    id: "ping",
+    name: { pt: "ping", en: "ping" },
+    hidden: true,
+    run: () => [ln(`PING ${P.host} (${P.email}): 56 data bytes`), ln(T("ping"))],
+  });
+
+  const WINDOWS = DEFS.filter((d) => d.window).map((d) => d.id);
+
+  /* ------------------------------------------------------------------ */
+  /* Execução                                                            */
+  /* ------------------------------------------------------------------ */
+
+  function tokenize(line) {
+    const out = [];
+    const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+    let m;
+    while ((m = re.exec(line))) out.push(m[1] ?? m[2] ?? m[3]);
+    return out;
+  }
+
+  function lev(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+    }
+    return dp[a.length][b.length];
+  }
+
+  function notFound(name) {
+    const lines = [lnc("err", T("notFound", name))];
+    const r = !name.startsWith("-") ? resolve(name) : null;
+    if (r && r.node) {
+      const abs = absLabel(r.path);
+      return r.node.type === "dir"
+        ? [...lines, ln(span("dim", T("isDirHint", name)), " ", cmd(`cd ${abs} && ls`))]
+        : [...lines, ln(span("dim", T("isFileHint", name)), " ", cmd(`cat ${abs}`))];
+    }
+    const key = norm(name);
+    let best = null;
+    let bestD = Infinity;
+    for (const [alias, d] of REG) {
+      if (d.hidden) continue;
+      const dist = lev(key, alias);
+      if (dist < bestD) {
+        bestD = dist;
+        best = d;
+      }
+    }
+    if (best && bestD <= Math.max(1, Math.min(2, Math.floor(key.length / 3)))) {
+      return [...lines, ln(span("dim", T("didYouMean")), " ", cmd(nameOf(best)), span("dim", "?"))];
+    }
+    return [...lines, ln(T("tryHelp"))];
+  }
+
+  function promptParts(segs = state.cwd) {
+    return [span("p-user", "guest"), span("dim", "@"), span("p-host", P.host), span("dim", ":"), span("p-path", cwdLabel(segs)), span("dim", "$")];
+  }
+
+  function renderPrompt() {
+    promptLabel.replaceChildren(...promptParts());
+    shellTitle.textContent = `0:bash ${cwdLabel()}`;
+  }
+
+  function newEntry(raw) {
+    const entry = h("section", { class: "entry" });
+    if (raw != null) entry.append(h("div", { class: "ln echo" }, promptParts(), " ", span("echo__cmd", raw)));
+    output.append(entry);
+    return entry;
+  }
+
+  function append(ctx, nodes) {
+    const list = [nodes].flat(Infinity).filter(Boolean);
+    if (!list.length) return;
+    if (!ctx.entry.isConnected) ctx.entry = newEntry(null);
+    ctx.entry.append(...list);
+  }
+
+  function isError(nodes) {
+    const first = [nodes].flat(Infinity).find(Boolean);
+    return Boolean(first && first.classList && first.classList.contains("err"));
+  }
+
+  function execute(line, ctx) {
+    const argv = tokenize(line);
+    if (!argv.length) return true;
+    const d = REG.get(norm(argv[0]));
+    if (!d) {
+      append(ctx, notFound(argv[0]));
+      return false;
+    }
+    let out;
+    try {
+      out = d.run(argv.slice(1), ctx) || [];
+    } catch (err) {
+      console.error(err);
+      out = [lnc("err", T("crash"))];
+    }
+    append(ctx, out);
+    const failed = isError(out);
+    if (d.window && !failed) setWindow(d.id, argv.slice(1));
+    return !failed;
+  }
+
+  function expandHistory(line) {
+    if (line === "!!") return state.history[state.history.length - 1] ?? null;
+    const m = line.match(/^!(\d+)$/);
+    if (m) return state.history[Number(m[1]) - 1] ?? null;
+    return line;
+  }
+
+  function pushHistory(line) {
+    if (state.history[state.history.length - 1] !== line) state.history.push(line);
+    state.history = state.history.slice(-100);
+    store.set("history", state.history);
+  }
+
+  function submit(raw, { gesture = true } = {}) {
+    const line = raw.trim();
+    const ctx = { entry: newEntry(raw), gesture };
+    state.hIdx = null;
+    state.draft = "";
+    if (line) {
+      const expanded = expandHistory(line);
+      if (expanded === null) {
+        append(ctx, lnc("err", T("eventNotFound", line)));
+      } else {
+        if (expanded !== line) append(ctx, lnc("dim", expanded));
+        pushHistory(expanded);
+        // "a && b" para no primeiro erro; "a ; b" executa tudo
+        const parts = expanded.split(/\s*(&&|;)\s*/);
+        let ok = true;
+        for (let i = 0; i < parts.length; i += 2) {
+          const op = parts[i - 1];
+          if (op === "&&" && !ok) break;
+          ok = execute(parts[i], ctx);
+        }
+      }
+    }
+    reveal(ctx.entry);
+  }
+
+  // Mostra o começo da resposta se ela for maior que a tela; senão, rola até o fim.
+  function reveal(entry) {
+    if (!entry.isConnected) {
+      screen.scrollTop = 0;
+      return;
+    }
+    const view = screen.getBoundingClientRect();
+    const top = entry.getBoundingClientRect().top - view.top + screen.scrollTop;
+    const needed = screen.scrollHeight - top;
+    screen.scrollTop = needed > screen.clientHeight ? top - 12 : screen.scrollHeight;
+  }
+
+  function keepPromptInView() {
+    const view = screen.getBoundingClientRect();
+    const promptBox = form.getBoundingClientRect();
+    if (promptBox.top < view.bottom && promptBox.bottom > view.bottom - 400) screen.scrollTop = screen.scrollHeight;
+  }
+
+  function runFromUI(command) {
+    submit(command);
+    if (!TOUCH) input.focus({ preventScroll: true });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Autocompletar                                                       */
+  /* ------------------------------------------------------------------ */
+
+  function commonPrefix(list) {
+    return list.reduce((acc, s) => {
+      let i = 0;
+      while (i < acc.length && i < s.length && acc[i] === s[i]) i++;
+      return acc.slice(0, i);
+    });
+  }
+
+  function complete() {
+    const value = input.value;
+    const first = value.match(/^(\s*)(\S*)$/);
+    let before;
+    let partial;
+    let candidates;
+    if (first) {
+      before = first[1];
+      partial = norm(first[2]);
+      const visible = [...new Set(DEFS.filter((d) => !d.hidden).map(nameOf))];
+      candidates = visible.filter((c) => c.startsWith(partial));
+      if (!candidates.length) candidates = [...REG.keys()].filter((c) => c.startsWith(partial) && !REG.get(c).hidden);
+    } else {
+      const idx = value.search(/\S*$/);
+      before = value.slice(0, idx);
+      partial = value.slice(idx);
+      const words = tokenize(before.split(/&&|;/).pop());
+      const d = REG.get(norm(words[0] || ""));
+      candidates = d && d.complete ? d.complete(partial) : [];
+    }
+    candidates = [...new Set(candidates)];
+    if (!candidates.length) return;
+    if (candidates.length === 1) {
+      const c = candidates[0];
+      input.value = before + c + (c.endsWith("/") ? "" : " ");
+      return;
+    }
+    const common = commonPrefix(candidates);
+    if (common.length > partial.length) {
+      input.value = before + common;
+      return;
+    }
+    const entry = newEntry(value);
+    entry.append(h("div", { class: "ln ls" }, candidates.map((c) => span(c.endsWith("/") ? "link-c" : "", c))));
+    reveal(entry);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Interface: painel lateral, barra de status, tema e idioma           */
+  /* ------------------------------------------------------------------ */
+
+  function renderSide() {
+    const s = T("side");
+    const job = currentJob();
+    const edu = C.education[0];
+    sideBody.replaceChildren(
+      ln(span("em", `${P.host}@imperatriz`)),
+      lnc("dim", "─".repeat(`${P.host}@imperatriz`.length)),
+      blank(),
+      dl(
+        [
+          [s.focus, L(P.role)],
+          [s.now, [L(job.title), h("br"), span("dim", job.company), h("br"), span("dim", L(job.period))]],
+          [s.base, L(P.location)],
+          edu ? [s.study, [L(edu.title), h("br"), span("dim", `${edu.school}, ${edu.period}`)]] : null,
+          [s.cert, C.certifications.map((c) => c.name).join(", ")],
+          [s.langs, C.languages.map((l, i) => [i ? h("br") : null, L(l.name), " ", span("dim", L(l.short))])],
+          [s.stack, C.stack.join("  ")],
+          [
+            s.links,
+            [
+              ext(P.github),
+              h("br"),
+              ext(P.linkedin),
+              h("br"),
+              ext(`mailto:${P.email}`, P.email),
+              h("br"),
+              download(s.cv),
+            ],
+          ],
+        ],
+        "dl--side",
+      ),
+    );
+  }
+
+  function renderStatus() {
+    const scroll = windowsEl.scrollLeft;
+    windowsEl.replaceChildren(
+      ...WINDOWS.map((id, i) => {
+        const d = byId[id];
+        const active = state.window === id;
+        return h(
+          "button",
+          {
+            type: "button",
+            class: "win",
+            "data-cmd": nameOf(d),
+            "aria-current": active ? "true" : null,
+            title: L(d.desc),
+          },
+          `${i}:${nameOf(d)}${active ? "*" : ""}`,
+        );
+      }),
+    );
+    windowsEl.scrollLeft = scroll;
+    const active = windowsEl.querySelector('[aria-current="true"]');
+    if (active) {
+      const left = active.offsetLeft;
+      const right = left + active.offsetWidth;
+      if (left < windowsEl.scrollLeft) windowsEl.scrollLeft = left;
+      else if (right > windowsEl.scrollLeft + windowsEl.clientWidth) windowsEl.scrollLeft = right - windowsEl.clientWidth;
+    }
+    langBtn.replaceChildren(span(state.lang === "pt" ? "on" : "", "pt"), span("dim", "/"), span(state.lang === "en" ? "on" : "", "en"));
+    langBtn.setAttribute("aria-label", T("langToggle"));
+    themeBtn.textContent = state.theme;
+    themeBtn.setAttribute("aria-label", T("themeToggle", state.theme));
+  }
+
+  function setWindow(id, args = []) {
+    state.window = id;
+    renderStatus();
+    const hash = `#${[nameOf(byId[id]), ...args].map(encodeURIComponent).join("/")}`;
+    if (location.hash !== hash) history.replaceState(null, "", hash);
+  }
+
+  function setTheme(t) {
+    state.theme = t;
+    document.documentElement.dataset.theme = t;
+    if (metaTheme) metaTheme.setAttribute("content", THEMES[t]);
+    store.set("theme", t);
+    if (themeBtn) renderStatus();
+  }
+
+  function applyLang() {
+    document.documentElement.lang = T("htmlLang");
+    document.title = T("title");
+    input.setAttribute("aria-label", T("input"));
+    input.setAttribute("placeholder", TOUCH ? T("input") : "");
+    sideTitle.textContent = `1:${T("sidePane")}`;
+    $("#statusbar").setAttribute("aria-label", T("nav"));
+    renderPrompt();
+    renderSide();
+    renderStatus();
+  }
+
+  function setLang(l) {
+    state.lang = l;
+    store.set("lang", l);
+    applyLang();
+  }
+
+  function updateClock() {
+    const now = new Date();
+    clockEl.textContent = now.toLocaleTimeString(T("locale"), { hour: "2-digit", minute: "2-digit" });
+    clockEl.setAttribute("datetime", now.toISOString());
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Teclado e cliques                                                   */
+  /* ------------------------------------------------------------------ */
+
+  function caretToEnd() {
+    requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length));
+  }
+
+  input.addEventListener("keydown", (e) => {
+    const key = e.key;
+    if (key === "ArrowUp") {
+      if (!state.history.length) return;
+      e.preventDefault();
+      if (state.hIdx === null) {
+        state.draft = input.value;
+        state.hIdx = state.history.length;
+      }
+      if (state.hIdx > 0) state.hIdx--;
+      input.value = state.history[state.hIdx];
+      caretToEnd();
+    } else if (key === "ArrowDown") {
+      if (state.hIdx === null) return;
+      e.preventDefault();
+      state.hIdx++;
+      if (state.hIdx >= state.history.length) {
+        state.hIdx = null;
+        input.value = state.draft;
+      } else input.value = state.history[state.hIdx];
+      caretToEnd();
+    } else if (key === "Tab") {
+      // Com a linha vazia, Tab segue o fluxo normal do teclado (acessibilidade).
+      if (!input.value.trim() || e.shiftKey) return;
+      e.preventDefault();
+      complete();
+    } else if (key === "Escape") {
+      input.value = "";
+    } else if (e.ctrlKey && !e.altKey && !e.metaKey) {
+      const k = key.toLowerCase();
+      if (k === "l") {
+        e.preventDefault();
+        output.replaceChildren();
+      } else if (k === "c" && input.selectionStart === input.selectionEnd && !String(window.getSelection())) {
+        e.preventDefault();
+        const entry = newEntry(input.value);
+        entry.querySelector(".echo__cmd").append(span("dim", "^C"));
+        input.value = "";
+        state.hIdx = null;
+        reveal(entry);
+      } else if (k === "u") {
+        e.preventDefault();
+        input.value = "";
+      }
+    }
+  });
+
+  input.addEventListener("input", keepPromptInView);
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const raw = input.value;
+    input.value = "";
+    submit(raw);
+  });
+
+  // Ctrl+B + tecla, como o prefixo do tmux
+  function setPrefix(on) {
+    clearTimeout(state.prefixTimer);
+    prefixEl.hidden = !on;
+    state.prefixTimer = on ? setTimeout(() => setPrefix(false), 2000) : null;
+  }
+
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!prefixEl.hidden) {
+        if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setPrefix(false);
+        const cur = Math.max(0, WINDOWS.indexOf(state.window));
+        let idx = null;
+        if (/^[0-9]$/.test(e.key)) idx = Number(e.key);
+        else if (e.key === "n") idx = state.window ? (cur + 1) % WINDOWS.length : 0;
+        else if (e.key === "p") idx = (cur - 1 + WINDOWS.length) % WINDOWS.length;
+        else if (e.key === "?") return runFromUI("help");
+        if (idx !== null && WINDOWS[idx]) runFromUI(nameOf(byId[WINDOWS[idx]]));
+        return;
+      }
+      if (e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setPrefix(true);
+      }
+    },
+    true,
+  );
+
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-cmd]");
+    if (trigger) {
+      runFromUI(trigger.dataset.cmd);
+      return;
+    }
+    if (e.target.closest("#screen") && !e.target.closest("a, button, input") && !String(window.getSelection())) {
+      input.focus({ preventScroll: true });
+    }
+  });
+
+  langBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.lang)} ${state.lang === "pt" ? "en" : "pt"}`));
+  themeBtn.addEventListener("click", () => {
+    const names = Object.keys(THEMES);
+    runFromUI(`${nameOf(byId.theme)} ${names[(names.indexOf(state.theme) + 1) % names.length]}`);
+  });
+
+  function commandFromHash() {
+    const raw = location.hash.replace(/^#/, "");
+    if (!raw) return null;
+    const words = raw.split("/").map((w) => {
+      try {
+        return decodeURIComponent(w);
+      } catch {
+        return w;
+      }
+    });
+    const d = REG.get(norm(words[0]));
+    return d && !d.hidden ? words.join(" ") : null;
+  }
+
+  window.addEventListener("hashchange", () => {
+    const c = commandFromHash();
+    if (c) submit(c, { gesture: false });
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Boot                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function bootLine(item) {
+    const ok = item.s === "ok";
+    return ln(span("dim", "["), span(ok ? "ok" : "acc", ok ? "  OK  " : " WAIT "), span("dim", "] "), L(item));
+  }
+
+  function boot() {
+    return new Promise((resolveBoot) => {
+      let seen = false;
+      try {
+        seen = sessionStorage.getItem("tp:booted") === "1";
+        sessionStorage.setItem("tp:booted", "1");
+      } catch {
+        /* ignora */
+      }
+      if (REDUCED_MOTION || seen || location.hash) {
+        resolveBoot();
+        return;
+      }
+      const box = h("div", { class: "boot", "aria-hidden": "true" });
+      output.append(box);
+      let i = 0;
+      let timer = null;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        window.removeEventListener("keydown", finish, true);
+        window.removeEventListener("pointerdown", finish, true);
+        box.remove();
+        resolveBoot();
+      };
+      const step = () => {
+        if (i < C.boot.length) {
+          box.append(bootLine(C.boot[i++]));
+          timer = setTimeout(step, 110 + Math.random() * 120);
+        } else {
+          box.append(blank(), lnc("dim", T("bootDone")));
+          timer = setTimeout(finish, 600);
+        }
+      };
+      box.append(lnc("dim", `${T("skipBoot")}`), blank());
+      window.addEventListener("keydown", finish, true);
+      window.addEventListener("pointerdown", finish, true);
+      step();
+    });
+  }
+
+  function welcome() {
+    const last = store.get("lastVisit");
+    store.set("lastVisit", Date.now());
+    const when = (t) =>
+      new Date(t).toLocaleString(T("locale"), { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    const entry = newEntry(null);
+    entry.classList.add("entry--welcome");
+    entry.append(
+      bannerNode(),
+      lnc("em", P.name),
+      lnc("acc", `${L(P.role)}`),
+      lnc("dim", L(P.location)),
+      blank(),
+      lnc("dim", last ? T("lastLogin", when(last)) : T("firstLogin")),
+      ln(T("hint")),
+      ln(span("dim", T("startWith")), " ", cmdRow([n("about"), n("experience"), n("projects"), n("resume")])),
+    );
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Início                                                              */
+  /* ------------------------------------------------------------------ */
+
+  setTheme(state.theme);
+  applyLang();
+  updateClock();
+  setInterval(updateClock, 15000);
+  if (!TOUCH) input.focus({ preventScroll: true });
+
+  boot().then(() => {
+    welcome();
+    const fromHash = commandFromHash();
+    if (fromHash) submit(fromHash, { gesture: false });
+    else screen.scrollTop = 0;
+    if (!TOUCH) input.focus({ preventScroll: true });
+  });
+})();

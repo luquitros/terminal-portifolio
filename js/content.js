@@ -239,8 +239,18 @@ window.PORTFOLIO = {
   certifications: [{ name: "AWS Academy Cloud Foundations", issuer: "AWS Academy" }],
 
   languages: [
-    { name: { pt: "Português", en: "Portuguese" }, level: { pt: "nativo", en: "native" } },
-    { name: { pt: "Inglês", en: "English" }, level: { pt: "intermediário-avançado (B2)", en: "upper-intermediate (B2)" } },
+    {
+      code: "pt-BR",
+      name: { pt: "Português", en: "Portuguese" },
+      level: { pt: "nativo", en: "native" },
+      short: { pt: "nativo", en: "native" },
+    },
+    {
+      code: "en",
+      name: { pt: "Inglês", en: "English" },
+      level: { pt: "intermediário-avançado (B2)", en: "upper-intermediate (B2)" },
+      short: "B2",
+    },
   ],
 
   // Sequência de boot (status: ok | wait)
