@@ -1,27 +1,58 @@
 # Terminal Portfolio
 
-Portfolio interativo em formato de terminal, inspirado no estilo CLI.
-
-## Como personalizar
-
-Edite o objeto `profile` em `script.js`:
-
-- `name`, `role`, `location` e `bio`
-- `email`, `github` e `linkedin`
-- `skills`
-- `projects`
-
-## Comandos disponiveis
-
-- `help`
-- `sobre`
-- `skills`
-- `projetos`
-- `contato`
-- `repo`
-- `theme`
-- `clear`
+Portfólio de **Lucas Bandeira de Freitas** (Cloud & Infraestrutura de TI) em formato de terminal: uma sessão tmux em tela cheia com shell, painel de resumo e abas clicáveis. Sem dependências e sem etapa de build.
 
 ## Como abrir
 
-Abra `index.html` no navegador. Nao precisa instalar dependencias.
+Abra `index.html` no navegador ou sirva a pasta:
+
+```bash
+python3 -m http.server 8000
+# http://localhost:8000
+```
+
+## Publicar no GitHub Pages
+
+No repositório: **Settings → Pages → Build and deployment → Deploy from a branch**, escolha `main` e a pasta `/ (root)`. O site fica em `https://luquitros.github.io/terminal-portifolio/`.
+
+## Como atualizar o conteúdo
+
+Todo o texto fica em `js/content.js`, em português e inglês (`{ pt: "...", en: "..." }`): perfil, experiência, skills, projetos, formação, certificações, idiomas e as mensagens do boot.
+
+Para trocar o currículo, substitua `assets/cv/lucas-bandeira-de-freitas-cv.pdf` mantendo o nome.
+
+## Comandos
+
+| Portfólio | Arquivos | Extras | Terminal |
+| --- | --- | --- | --- |
+| `sobre` / `about` | `ls` | `neofetch` | `help` |
+| `experiencia` / `experience` | `cd` | `repos` (API do GitHub) | `idioma` / `lang` |
+| `skills` | `cat` | `traceroute` | `tema` / `theme` |
+| `projetos [n]` / `projects [n]` | `tree` | `abrir` / `open` | `historico` / `history` |
+| `formacao` / `education` | `pwd` | `copiar` / `copy` | `limpar` / `clear` |
+| `contato` / `contact` | | | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
+| `curriculo` / `resume` | | | |
+
+Os comandos funcionam nos dois idiomas, com ou sem acento. Também há alguns easter eggs (`sudo`, `exit`, `rm`, `ping`).
+
+### Atalhos
+
+- `↑` `↓`: comandos anteriores (salvos no navegador)
+- `Tab`: completa comandos, arquivos e argumentos
+- `Ctrl+L`: limpa a tela · `Ctrl+C`: cancela a linha · `!!`: repete o último comando
+- `Ctrl+B` + `0`–`6`: troca de aba, como no tmux (`n` e `p` vão para a próxima e a anterior)
+
+### Links diretos
+
+Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact`... O idioma é detectado pelo navegador e pode ser forçado com `?lang=en` ou `?lang=pt`.
+
+## Estrutura
+
+```
+index.html          estrutura da página (painéis tmux e barra de status)
+styles.css          temas (petrol, graphite, phosphor, paper) e layout
+js/content.js       conteúdo do CV em PT/EN
+js/terminal.js      motor do terminal: comandos, arquivos virtuais, histórico
+assets/cv/          currículo em PDF
+assets/fonts/       IBM Plex Mono (licença SIL OFL 1.1 em OFL.txt)
+```
