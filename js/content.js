@@ -10,7 +10,7 @@ window.PORTFOLIO = {
     host: "lucas",
     role: { pt: "Cloud & Infraestrutura de TI", en: "Cloud & IT Infrastructure" },
     location: { pt: "Imperatriz, MA – Brasil", en: "Imperatriz, MA – Brazil" },
-    email: "lucas_bandeirafreitas@outlook.com",
+    email: "lucasbandeirafre@gmail.com",
     github: "https://github.com/luquitros",
     linkedin: "https://www.linkedin.com/in/lucasbandeirafre",
     // Currículo em PDF: o português é o principal
