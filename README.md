@@ -19,7 +19,7 @@ No repositório: **Settings → Pages → Build and deployment → Deploy from a
 
 Todo o texto fica em `js/content.js`, em português e inglês (`{ pt: "...", en: "..." }`): perfil, experiência, skills, projetos, formação, certificações, idiomas e as mensagens do boot.
 
-Para trocar o currículo, substitua `assets/cv/lucas-bandeira-de-freitas-cv.pdf` mantendo o nome.
+O currículo principal é o em português (`assets/cv/lucas-bandeira-de-freitas-cv-pt.pdf`); a versão em inglês fica em `assets/cv/lucas-bandeira-de-freitas-cv-en.pdf`. Para atualizar, substitua o arquivo mantendo o nome.
 
 ## Comandos
 
@@ -53,6 +53,6 @@ index.html          estrutura da página (painéis tmux e barra de status)
 styles.css          temas (petrol, graphite, phosphor, paper) e layout
 js/content.js       conteúdo do CV em PT/EN
 js/terminal.js      motor do terminal: comandos, arquivos virtuais, histórico
-assets/cv/          currículo em PDF
+assets/cv/          currículo em PDF (pt principal, en alternativo)
 assets/fonts/       IBM Plex Mono (licença SIL OFL 1.1 em OFL.txt)
 ```

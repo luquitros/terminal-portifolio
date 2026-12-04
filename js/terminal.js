@@ -121,8 +121,13 @@
     return h("a", { class: "link", href, target: isWeb ? "_blank" : null, rel: isWeb ? "noopener noreferrer" : null }, text);
   }
 
-  function download(label) {
-    return h("a", { class: "link", href: P.cv, download: "Lucas-Bandeira-de-Freitas-CV.pdf" }, label);
+  // Currículo: português é o principal; inglês fica como alternativa.
+  const CV_NAMES = { pt: "Lucas-Bandeira-de-Freitas-Curriculo.pdf", en: "Lucas-Bandeira-de-Freitas-Resume.pdf" };
+  const cvUrl = (lang = state.lang) => P.cv[lang] || P.cv.pt;
+  const otherLang = () => (state.lang === "pt" ? "en" : "pt");
+
+  function download(label, lang = state.lang) {
+    return h("a", { class: "link", href: cvUrl(lang), download: CV_NAMES[lang] }, label);
   }
 
   function dl(rows, cls = "") {
@@ -202,13 +207,14 @@
       languages: "Idiomas",
       copy: "copiar",
       cvLabel: "currículo",
-      cvLink: "baixar PDF (em inglês)",
+      cvLink: "baixar PDF",
+      cvOther: "versão em inglês",
       opening: "Abrindo o currículo em uma nova aba. Se ela não abrir, use os links abaixo.",
-      cvMeta: "PDF de 2 páginas, em inglês.",
+      cvMeta: "PDF de 2 páginas. Também há uma versão em inglês.",
       cvOpen: "abrir PDF",
       cvDownload: "baixar PDF",
       cvHere: "Ou leia aqui mesmo:",
-      cvBinary: "resume.pdf: documento PDF, 2 páginas, em inglês",
+      cvBinary: (f) => `${f}: documento PDF, 2 páginas`,
       copying: "Copiando...",
       copied: (v) => `Copiado: ${v}`,
       copyFail: "Não foi possível copiar. Selecione o texto e use Ctrl+C.",
@@ -317,12 +323,13 @@
       copy: "copy",
       cvLabel: "resume",
       cvLink: "download PDF",
+      cvOther: "Portuguese version",
       opening: "Opening the resume in a new tab. If it doesn't open, use the links below.",
-      cvMeta: "2-page PDF.",
+      cvMeta: "2-page PDF. A Portuguese version is also available.",
       cvOpen: "open PDF",
       cvDownload: "download PDF",
       cvHere: "Or read it right here:",
-      cvBinary: "resume.pdf: PDF document, 2 pages",
+      cvBinary: (f) => `${f}: PDF document, 2 pages`,
       copying: "Copying...",
       copied: (v) => `Copied: ${v}`,
       copyFail: "Couldn't copy. Select the text and press Ctrl+C.",
@@ -550,7 +557,7 @@
             { class: "project" },
             ln(span("dim idx", `[${i + 1}]`), cmd(`${name} ${i + 1}`, L(p.name), "cmd--strong")),
             p.highlight ? lnc("acc indent", `↳ ${L(p.highlight)}`) : null,
-            lnc("dim indent", p.stack),
+            lnc("dim indent", L(p.stack)),
             h("p", { class: "ln indent prose" }, L(p.bullets)[0]),
           ),
         ),
@@ -568,7 +575,7 @@
     return [
       lnc("em", L(p.name)),
       p.context ? lnc("acc", L(p.context)) : null,
-      lnc("dim", p.stack),
+      lnc("dim", L(p.stack)),
       blank(),
       bullets(L(p.bullets)),
       p.link ? [blank(), ln(span("dim", T("code")), " ", ext(p.link))] : null,
@@ -608,7 +615,7 @@
         ["e-mail", [ext(`mailto:${P.email}`, P.email), "  ", cmd(`${n("copy")} email`, `[${T("copy")}]`, "cmd--quiet")]],
         ["linkedin", ext(P.linkedin)],
         ["github", ext(P.github)],
-        [T("cvLabel"), download(T("cvLink"))],
+        [T("cvLabel"), [download(T("cvLink")), span("dim", "  ·  "), download(T("cvOther"), otherLang())]],
       ]),
     ];
   }
@@ -616,12 +623,13 @@
   function renderResume(args, ctx) {
     const lines = [];
     if (ctx.gesture) {
-      window.open(P.cv, "_blank", "noopener");
+      window.open(cvUrl(), "_blank", "noopener");
       lines.push(lnc("ok", T("opening")));
     }
     lines.push(
       lnc("dim", T("cvMeta")),
-      ln(ext(P.cv, T("cvOpen")), "   ", download(T("cvDownload"))),
+      ln(ext(cvUrl(), T("cvOpen")), "   ", download(T("cvDownload"))),
+      ln(span("dim", `${T("cvOther")}:`), " ", ext(cvUrl(otherLang()), T("cvOpen")), "   ", download(T("cvDownload"), otherLang())),
       blank(),
       ln(span("dim", T("cvHere")), " ", cmdRow([n("about"), n("experience"), n("projects")])),
     );
@@ -641,9 +649,13 @@
     "contact.txt": file(renderContact),
     "education.txt": file(renderEducation),
     "skills.txt": file(renderSkills),
+    "curriculo.pdf": file(() => [
+      ln(T("cvBinary", "curriculo.pdf")),
+      ln(span("dim", "→"), " ", cmd(n("resume")), "   ", download(T("cvDownload"), "pt")),
+    ]),
     "resume.pdf": file(() => [
-      ln(T("cvBinary")),
-      ln(span("dim", "→"), " ", cmd(n("resume")), "   ", download(T("cvDownload"))),
+      ln(T("cvBinary", "resume.pdf")),
+      ln(span("dim", "→"), " ", cmd(n("resume")), "   ", download(T("cvDownload"), "en")),
     ]),
     experience: dir(Object.fromEntries(C.experience.map((e) => [e.file, file(() => [jobNode(e)])]))),
     projects: dir(Object.fromEntries(C.projects.map((p, i) => [`${p.slug}.md`, file(() => renderProject(i))]))),
@@ -1069,7 +1081,7 @@
     desc: desc("a trajetória até aqui, salto a salto", "the path so far, hop by hop"),
     run: renderTraceroute,
   });
-  const targets = () => ({ github: P.github, linkedin: P.linkedin, email: `mailto:${P.email}`, "e-mail": `mailto:${P.email}`, cv: P.cv, curriculo: P.cv, resume: P.cv });
+  const targets = () => ({ github: P.github, linkedin: P.linkedin, email: `mailto:${P.email}`, "e-mail": `mailto:${P.email}`, cv: cvUrl(), curriculo: cvUrl("pt"), resume: cvUrl("en") });
   def({
     id: "open",
     name: { pt: "abrir", en: "open" },
