@@ -46,9 +46,17 @@
       return null;
     }
     const root = document.documentElement;
+    // A transição anterior, se houver, é interrompida: a classe dela sai já.
+    root.classList.remove(...[...root.classList].filter((name) => name.startsWith("vt-")));
     root.classList.add("vt-" + kind);
     const t = document.startViewTransition(update);
-    t.finished.finally(() => root.classList.remove("vt-" + kind));
+    transition.current = t;
+    // Transição interrompida rejeita "ready"; não é erro, a página já está certa.
+    t.ready.catch(() => {});
+    // Uma transição nova interrompe a anterior; só a mais recente limpa a classe.
+    t.finished.finally(() => {
+      if (transition.current === t) root.classList.remove("vt-" + kind);
+    });
     return t;
   }
 
@@ -2462,6 +2470,7 @@
       tag(to < 0 && link(from) ? link(from) : title);
     });
     t?.finished.finally(() => {
+      if (transition.current !== t) return;
       title.style.viewTransitionName = "";
       projectRows.forEach((row) => (row.querySelector("a").style.viewTransitionName = ""));
     });
