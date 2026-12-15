@@ -30,12 +30,12 @@ O currículo principal é o em português (`assets/cv/lucas-bandeira-de-freitas-
 | Portfólio | Arquivos | Extras | Terminal |
 | --- | --- | --- | --- |
 | `sobre` / `about` | `ls` | `neofetch` | `help` |
-| `experiencia` / `experience` | `cd` | `repos` (API do GitHub) | `idioma` / `lang` |
+| `experiência` / `experience` | `cd` | `repos` (API do GitHub) | `idioma` / `lang` |
 | `skills` | `cat` | `traceroute` | `tema` / `theme` |
-| `projetos [n]` / `projects [n]` | `tree` | `abrir` / `open` | `historico` / `history` |
-| `formacao` / `education` | `pwd` | `copiar` / `copy` | `limpar` / `clear` |
-| `contato` / `contact` | | | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
-| `curriculo` / `resume` | | | |
+| `projetos [n]` / `projects [n]` | `tree` | `abrir` / `open` | `histórico` / `history` |
+| `formação` / `education` | `pwd` | `copiar` / `copy` | `limpar` / `clear` |
+| `contato` / `contact` | | `changelog` | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
+| `currículo` / `resume` | | | |
 
 Os comandos funcionam nos dois idiomas, com ou sem acento. Também há alguns easter eggs (`sudo`, `exit`, `rm`, `ping`).
 

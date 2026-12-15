@@ -303,6 +303,15 @@ window.PORTFOLIO = {
     },
   ],
 
+  // Histórico do site (comando "changelog"), a partir do git log do repositório
+  changelog: [
+    { date: "2026-05-26", pt: "primeira versão do portfólio em formato de terminal", en: "first version of the portfolio as a terminal" },
+    { date: "2026-12-03", pt: "redesenho como sessão tmux; conteúdo do currículo em PT/EN; fonte IBM Plex Mono", en: "redesigned as a tmux session; résumé content in PT/EN; IBM Plex Mono font" },
+    { date: "2026-12-04", pt: "currículo em PDF em português (principal) e em inglês", en: "PDF résumé in Portuguese (main) and English" },
+    { date: "2026-12-15", pt: "página inicial em formato de editor; animações; projetos como arquivos .lua", en: "editor-style home page; animations; projects as .lua files" },
+    { date: "2026-12-15", pt: "auditoria de UX: correções, paleta única, runbooks, transições e watchdog", en: "UX audit: fixes, single palette, runbooks, transitions and watchdog" },
+  ],
+
   // Sequência de boot (status: ok | wait)
   boot: [
     { s: "ok", pt: "Iniciado nó imperatriz (MA, Brasil).", en: "Started imperatriz node (MA, Brazil)." },

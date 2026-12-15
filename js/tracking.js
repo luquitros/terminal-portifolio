@@ -119,6 +119,17 @@ function createTracking(root, pressEditorKey) {
     ctx.fillText(text, x, y);
   }
 
+  // Tempo até o DOM ficar pronto nesta visita (PerformanceNavigationTiming).
+  function loadTime() {
+    if (!loadTime.value) {
+      const nav = performance.getEntriesByType?.("navigation")[0];
+      const ms = nav && nav.domContentLoadedEventEnd;
+      if (!ms) return "…";
+      loadTime.value = ms < 1000 ? Math.round(ms) + "ms" : (ms / 1000).toFixed(2) + "s";
+    }
+    return loadTime.value;
+  }
+
   const EYE_GLYPHS = "lucas.portfolio{}[]local:network()_0123456789";
 
   // Glyph and base brightness of one cell of the eye, before the iris is applied.
@@ -224,12 +235,13 @@ function createTracking(root, pressEditorKey) {
     }
     box(px - radius, py - radius * eyelid, radius * 2, radius * 2 * eyelid, 0.52);
     const anchor = [cx + width * 0.33, cy - width * 0.13];
-    const right = Math.min(origin.width - 73, cx + width * 0.56);
+    const right = Math.min(origin.width - 100, cx + width * 0.56);
     const top = cy - width * 0.24;
     line([anchor, [right - 3, top]], 0.42);
-    label("['eye']:u", right, top + 2);
-    label((px / origin.width).toFixed(6), right, top + 15);
-    label((py / origin.height).toFixed(6), right, top + 28);
+    // Telemetria de verdade: o olho é o watchdog da página.
+    label("['watchdog']:ok", right, top + 2);
+    label("load " + loadTime(), right, top + 15);
+    label((px / origin.width).toFixed(3) + " " + (py / origin.height).toFixed(3), right, top + 28);
     return [px, py];
   }
 
@@ -508,6 +520,9 @@ function createTracking(root, pressEditorKey) {
   document.addEventListener("visibilitychange", updateMotion);
   new ResizeObserver(refresh).observe(root);
   document.fonts.ready.then(refresh);
+  // O tempo de carregamento só existe depois do DOMContentLoaded: redesenha.
+  if (document.readyState === "complete") draw();
+  else window.addEventListener("load", () => draw(), { once: true });
 
   // Olha para um elemento (um link de contato) e pisca.
   function look(element) {

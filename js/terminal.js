@@ -899,6 +899,7 @@
           ["cert", C.certifications.map((c) => c.name).join(", ")],
           ["locale", C.languages.map((l) => `${l.code} (${L(l.short)})`).join(", ")],
           ["theme", state.theme],
+          ["watchdog", L({ pt: "ativo (o olho da página inicial)", en: "active (the eye on the home page)" })],
           ["terminal", "tmux-web (html, css, js)"],
         ],
         "dl--neofetch",
@@ -1330,6 +1331,19 @@
       const time = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       return [ln(` ${time} up ${mins} min, 1 user, load average: 0.04, 0.02, 0.00`), lnc("dim", careerSpan())];
     },
+  });
+
+  def({
+    id: "changelog",
+    name: { pt: "changelog", en: "changelog" },
+    aliases: ["versoes", "versions"],
+    group: "extras",
+    desc: desc("como este site evoluiu", "how this site has evolved"),
+    run: () => [
+      lnc("dim", L({ pt: "git log --reverse (resumo)", en: "git log --reverse (summary)" })),
+      (C.changelog || []).map((entry) => ln(span("acc", entry.date), "  ", L(entry))),
+      ln(span("dim", "→"), " ", ext(P.github + "/terminal-portifolio/commits", "github.com/luquitros/terminal-portifolio")),
+    ],
   });
 
   // Easter eggs (fora do help)
@@ -2019,12 +2033,17 @@
       if (flow) {
         line(span("comment", "-- ── " + text("fluxo", "flow") + " ──"));
         line("project.flow = [[");
+        // --i numera os saltos: um "pacote" percorre o diagrama uma vez (motion.css).
+        let hop = 0;
         flow.forEach((step) => {
           const [, name, note = ""] = step.match(/^(\S.*?)(\s{2,}.*)?$/) || [];
+          if (name) hop++;
           line("  ", name ? [span("flow-step", name), span("flow-arrow", note)] : span("flow-arrow", step));
           code.lastElementChild.classList.add("flow-line");
+          code.lastElementChild.style.setProperty("--i", String(hop));
         });
         line("]]");
+        watchFlow(code);
         line();
       }
       line(span("comment", "-- ── " + text("notas", "notes") + " ──"));
@@ -2125,7 +2144,8 @@
     line();
     line(keyword("return "), "lucas");
     line();
-    const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
+    // A carreira como saltos de rede (traceroute) fica a um clique da página inicial.
+    const links = ["about", "experience", "traceroute", "contact"].map((id) => action(n(id), route(id)));
     line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
     writeSummary(
       P.name,
@@ -2141,6 +2161,18 @@
       P.email,
       P.linkedin.replace("https://www.", ""),
     ]);
+  }
+
+  // O pacote só percorre o diagrama quando ele aparece na tela.
+  function watchFlow(code) {
+    const first = code.querySelector(".flow-line");
+    if (!first || still() || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      code.querySelectorAll(".flow-line").forEach((row) => row.classList.add("live"));
+    }, { threshold: 1 });
+    observer.observe(first);
   }
 
   // O arquivo "abre" linha por linha.
