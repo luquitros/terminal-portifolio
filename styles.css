@@ -247,6 +247,10 @@ pre {
   display: none;
 }
 
+.statusbar__windows.more {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+
 .win,
 .status-btn {
   appearance: none;
@@ -775,6 +779,11 @@ pre {
   .win,
   .status-btn {
     padding: 0 1.4ch;
+  }
+
+  /* Atalhos de comando com pelo menos 24 px de altura (WCAG 2.5.8) */
+  .cmd {
+    padding-block: 0.2em;
   }
 
   /* Evita o zoom automático do iOS ao focar o campo */

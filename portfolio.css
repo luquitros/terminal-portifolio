@@ -148,9 +148,9 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   clip-path: polygon(0 0, 22% 0, 22% 78%, 50% 78%, 50% 0, 100% 0, 100% 20%, 70% 20%, 70% 40%, 95% 40%, 95% 60%, 70% 60%, 70% 100%, 0 100%);
 }
 
-#portfolio .editor-header :is(button, a), #portfolio #motion { color: var(--copy); }
-#portfolio .editor-header :is(button, a):hover, #portfolio #motion:hover { color: var(--mint); }
-.editor-header :is(button, a), .editor-footer :is(button, a) { line-height: 2em; }
+#portfolio .editor-header :is(button, a), #portfolio :is(#motion, #theme-cycle) { color: var(--copy); }
+#portfolio .editor-header :is(button, a):hover, #portfolio :is(#motion, #theme-cycle):hover { color: var(--mint); }
+.editor-header :is(button, a), .editor-footer :is(button, a) { line-height: 2em; white-space: nowrap; }
 .workspace { margin-top: auto; padding-top: 3.2vh; }
 .eye-space { position: absolute; top: 13%; left: 100%; width: 23vw; height: 24%; }
 .filename {
@@ -244,8 +244,12 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   font-weight: 600;
   line-height: 1.2;
 }
-.code-line:first-child::before { bottom: 0.45em; }
+.code-line:first-child::before { top: 0.3em; }
 .keyword { color: var(--mint); }
+/* Diagrama do runbook: sem quebra de linha, etapas em destaque, setas apagadas */
+.code-line.flow-line { white-space: pre; overflow-wrap: normal; }
+.flow-step { color: var(--ink); }
+.flow-arrow { color: var(--note); }
 .literal { color: var(--string); }
 .number { color: var(--orange); }
 #portfolio .code-line a { color: color-mix(in srgb, var(--mint) 64%, var(--ink)); }
@@ -335,7 +339,7 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   .key-space { margin-top: 1.4vh; height: max(15vh, 112px); font-size: 10px; }
   .code-line:first-child { padding-bottom: 0; }
   .code-line:first-child .comment { font-size: 1.3em; line-height: 1.1; }
-  .code-line:first-child::before { bottom: 0.25em; }
+  .code-line:first-child::before { top: 0.1em; }
 }
 
 @media (max-width: 920px) {
@@ -366,6 +370,10 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
 
 @media (max-width: 1080px) {
   .stack-note { display: none; }
+}
+
+@media (max-width: 400px) {
+  #github { display: none; }
 }
 
 @media (max-width: 540px) {

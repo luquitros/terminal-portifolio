@@ -38,6 +38,20 @@
   // Animações respeitam o sistema (prefers-reduced-motion) e o botão "pausar" da página inicial.
   const still = () => REDUCED_MOTION || document.documentElement.dataset.motion === "off";
 
+  // View Transitions com uma classe no <html> ("vt-<tipo>"), para que cada
+  // tipo tenha a sua animação em motion.css sem interferir nos outros.
+  function transition(kind, update) {
+    if (still() || !document.startViewTransition) {
+      update();
+      return null;
+    }
+    const root = document.documentElement;
+    root.classList.add("vt-" + kind);
+    const t = document.startViewTransition(update);
+    t.finished.finally(() => root.classList.remove("vt-" + kind));
+    return t;
+  }
+
   // Troca de tema com um círculo que se abre a partir do elemento clicado.
   function morph(update, from) {
     if (still() || !document.startViewTransition) return update();
@@ -48,7 +62,7 @@
     root.setProperty("--morph-x", `${x}px`);
     root.setProperty("--morph-y", `${y}px`);
     root.setProperty("--morph-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
-    document.startViewTransition(update);
+    transition("morph", update);
   }
 
   // carbon e paper são a dupla principal (escuro/claro) dos dois modos; os
@@ -187,7 +201,7 @@
       title: `${P.name} | Cloud & Infraestrutura de TI`,
       input: "Digite um comando",
       shellPane: "terminal",
-      sidePane: "resumo",
+      sidePane: "perfil",
       lastLogin: "Último acesso",
       nav: "Seções do portfólio",
       langToggle: "Mudar o idioma para inglês",
@@ -242,7 +256,7 @@
       cvHere: "Ou leia aqui mesmo:",
       cvBinary: (f) => `${f}: documento PDF, 2 páginas`,
       copying: "Copiando...",
-      copied: (v) => `Copiado: ${v}`,
+      copied: (v) => `✓ copiado: ${v}`,
       copyFail: "Não foi possível copiar. Selecione o texto e use Ctrl+C.",
       copyUsage: () => ["uso: copiar <email|linkedin|github>. Exemplo: ", cmd("copiar email")],
       openUsage: () => ["uso: abrir <github|linkedin|email|cv>. Exemplo: ", cmd("abrir github")],
@@ -354,7 +368,7 @@
       cvHere: "Or read it right here:",
       cvBinary: (f) => `${f}: PDF document, 2 pages`,
       copying: "Copying...",
-      copied: (v) => `Copied: ${v}`,
+      copied: (v) => `✓ copied: ${v}`,
       copyFail: "Couldn't copy. Select the text and press Ctrl+C.",
       copyUsage: () => ["usage: copy <email|linkedin|github>. Example: ", cmd("copy email")],
       openUsage: () => ["usage: open <github|linkedin|email|cv>. Example: ", cmd("open github")],
@@ -471,6 +485,9 @@
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", P.name);
     svg.setAttribute("shape-rendering", "crispEdges");
+    // A animação de subida só acontece na primeira vez da sessão.
+    if (bannerNode.shown) svg.classList.add("settled");
+    bannerNode.shown = true;
     for (const [cls, d] of [["shade", 5], ["fill", 0]]) {
       const g = document.createElementNS(NS, "g");
       g.setAttribute("class", cls);
@@ -494,17 +511,13 @@
       "pre",
       { class: "rack", "aria-hidden": "true" },
       paint(RACK, (ch) => {
-        if (ch === "•") return led++ % 2 ? "led-act" : "led-ok";
+        // Um LED de atividade; os outros ficam acesos, sem piscar.
+        if (ch === "•") return led++ === 1 ? "led-act" : "led-ok";
         if (ch === "━") return "bay";
         if (ch === "▒") return "vent";
         return ch === " " ? null : "edge";
       }),
     );
-    // Cada LED pisca no seu ritmo, como um rack de verdade.
-    rack.querySelectorAll(".led-act, .led-ok").forEach((led) => {
-      led.style.animationDuration = `${(led.classList.contains("led-act") ? 0.5 : 2.4) + Math.random() * 1.6}s`;
-      led.style.animationDelay = `${-Math.random() * 3}s`;
-    });
     return rack;
   }
 
@@ -777,7 +790,12 @@
   }
 
   function renderRepos() {
-    const box = h("div", { class: "async" }, lnc("dim", T("reposLoading")));
+    // Spinner em braille enquanto a API do GitHub responde.
+    const spin = span("acc", "⠋");
+    const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+    let frame = 0;
+    const spinner = still() ? 0 : setInterval(() => (spin.textContent = frames[++frame % frames.length]), 80);
+    const box = h("div", { class: "async" }, ln(spin, " ", span("dim", T("reposLoading"))));
     const fmt = (d) => new Date(d).toLocaleDateString(T("locale"), { day: "2-digit", month: "short", year: "numeric" });
     fetchRepos()
       .then((repos) => {
@@ -805,7 +823,10 @@
           ln(span("dim", T("reposFallback")), " ", ext(P.github)),
         );
       })
-      .finally(() => keepPromptInView());
+      .finally(() => {
+        clearInterval(spinner);
+        keepPromptInView();
+      });
     return [box];
   }
 
@@ -878,6 +899,7 @@
           ["cert", C.certifications.map((c) => c.name).join(", ")],
           ["locale", C.languages.map((l) => `${l.code} (${L(l.short)})`).join(", ")],
           ["theme", state.theme],
+          ["watchdog", L({ pt: "ativo (o olho da página inicial)", en: "active (the eye on the home page)" })],
           ["terminal", "tmux-web (html, css, js)"],
         ],
         "dl--neofetch",
@@ -927,7 +949,7 @@
   });
   def({
     id: "experience",
-    name: { pt: "experiencia", en: "experience" },
+    name: { pt: "experiência", en: "experience" },
     aliases: ["exp", "trabalho", "work", "jobs"],
     group: "portfolio",
     window: true,
@@ -966,7 +988,7 @@
   });
   def({
     id: "education",
-    name: { pt: "formacao", en: "education" },
+    name: { pt: "formação", en: "education" },
     aliases: ["edu", "certificacoes", "certs", "cursos", "courses", "idiomas", "languages"],
     group: "portfolio",
     window: true,
@@ -984,7 +1006,7 @@
   });
   def({
     id: "resume",
-    name: { pt: "curriculo", en: "resume" },
+    name: { pt: "currículo", en: "resume" },
     aliases: ["cv", "pdf"],
     group: "portfolio",
     window: true,
@@ -1227,7 +1249,7 @@
   });
   def({
     id: "history",
-    name: { pt: "historico", en: "history" },
+    name: { pt: "histórico", en: "history" },
     group: "shell",
     desc: desc("comandos já digitados; history -c apaga", "past commands; history -c clears them"),
     run: (args) => {
@@ -1311,6 +1333,19 @@
     },
   });
 
+  def({
+    id: "changelog",
+    name: { pt: "changelog", en: "changelog" },
+    aliases: ["versoes", "versions"],
+    group: "extras",
+    desc: desc("como este site evoluiu", "how this site has evolved"),
+    run: () => [
+      lnc("dim", L({ pt: "git log --reverse (resumo)", en: "git log --reverse (summary)" })),
+      (C.changelog || []).map((entry) => ln(span("acc", entry.date), "  ", L(entry))),
+      ln(span("dim", "→"), " ", ext(P.github + "/terminal-portifolio/commits", "github.com/luquitros/terminal-portifolio")),
+    ],
+  });
+
   // Easter eggs (fora do help)
   def({ id: "sudo", name: { pt: "sudo", en: "sudo" }, aliases: ["su", "doas"], hidden: true, run: () => [lnc("dim", T("sudo1")), lnc("err", T("sudo2")), ln(T("sudo3"))] });
   def({ id: "exit", name: { pt: "exit", en: "exit" }, aliases: ["logout", "quit", "sair", ":q", ":wq"], hidden: true, run: () => [lnc("dim", "logout"), ln(T("exit"))] });
@@ -1392,10 +1427,13 @@
       const nested = kid.matches(".timeline, .bullets, .dl, .neofetch, .shortcuts") ? [...kid.children] : [kid];
       nested.forEach((row, i) => rows.push([row, kid.matches(".dl") ? i % 2 : 0]));
     }
+    // Até 24 ms por linha, mas a resposta inteira começa a aparecer em até 300 ms.
+    const steps = rows.filter(([, sameRow]) => !sameRow).length;
+    const gap = Math.min(24, 300 / Math.max(1, steps));
     let step = 0;
     rows.forEach(([row, sameRow]) => {
       if (!sameRow) step++;
-      row.style.setProperty("--d", `${Math.min(step, 32) * 24}ms`);
+      row.style.setProperty("--d", `${Math.round(step * gap)}ms`);
       row.classList.add("pr");
     });
   }
@@ -1437,6 +1475,13 @@
     append(ctx, out);
     const failed = isError(out);
     if (d.window && !failed) setWindow(d.id, argv.slice(1));
+    // Comandos sem aba (help, ls, neofetch...) deixam de destacar a aba anterior;
+    // idioma e tema só mudam a aparência e mantêm a aba.
+    else if (!failed && state.window && !["lang", "theme"].includes(d.id)) {
+      state.window = null;
+      renderStatus();
+      if (location.hash !== "#terminal") history.replaceState(null, "", "#terminal");
+    }
     return !failed;
   }
 
@@ -1523,7 +1568,7 @@
       before = first[1];
       partial = norm(first[2]);
       const visible = [...new Set(DEFS.filter((d) => !d.hidden).map(nameOf))];
-      candidates = visible.filter((c) => c.startsWith(partial));
+      candidates = visible.filter((c) => norm(c).startsWith(partial));
       if (!candidates.length) candidates = [...REG.keys()].filter((c) => c.startsWith(partial) && !REG.get(c).hidden);
     } else {
       const idx = value.search(/\S*$/);
@@ -1614,6 +1659,12 @@
     tabMark.style.transition = "";
   }
 
+  // Esmaece a borda da barra de abas enquanto houver abas escondidas à direita.
+  function fadeTabs() {
+    windowsEl.classList.toggle("more", windowsEl.scrollLeft + windowsEl.clientWidth < windowsEl.scrollWidth - 2);
+  }
+  windowsEl.addEventListener("scroll", fadeTabs, { passive: true });
+
   function renderStatus() {
     const scroll = windowsEl.scrollLeft;
     windowsEl.replaceChildren(
@@ -1636,6 +1687,7 @@
     );
     windowsEl.scrollLeft = scroll;
     placeTabMark();
+    fadeTabs();
     const active = windowsEl.querySelector('[aria-current="true"]');
     if (active) {
       const left = active.offsetLeft;
@@ -1652,7 +1704,8 @@
   function setWindow(id, args = []) {
     state.window = id;
     renderStatus();
-    const hash = `#${[nameOf(byId[id]), ...args].map(encodeURIComponent).join("/")}`;
+    // Endereços sem acento (#experiencia), mesmo com o rótulo acentuado na tela.
+    const hash = `#${[norm(nameOf(byId[id])), ...args].map(encodeURIComponent).join("/")}`;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -1949,7 +2002,7 @@
     const keyword = (text) => span("keyword", text);
     const literal = (value) => span("literal", `"${value}"`);
     const field = (key, value) => line("  ", span("field", key.padEnd(9)), " = ", literal(value), ",");
-    const route = (id) => "#" + nameOf(byId[id]);
+    const route = (id) => "#" + norm(nameOf(byId[id]));
     const action = (label, href) => h("a", { href }, label);
     const section = (id) => line(span("comment", "-- ── "), action(n(id), route(id)), span("comment", " ──"));
     const typingLine = () => line(span("comment", "-- "), h("span", { id: "typing" }), h("span", { id: "caret", "aria-hidden": "true" }));
@@ -1976,6 +2029,23 @@
       }
       line("}");
       line();
+      const flow = project.flow && L(project.flow);
+      if (flow) {
+        line(span("comment", "-- ── " + text("fluxo", "flow") + " ──"));
+        line("project.flow = [[");
+        // --i numera os saltos: um "pacote" percorre o diagrama uma vez (motion.css).
+        let hop = 0;
+        flow.forEach((step) => {
+          const [, name, note = ""] = step.match(/^(\S.*?)(\s{2,}.*)?$/) || [];
+          if (name) hop++;
+          line("  ", name ? [span("flow-step", name), span("flow-arrow", note)] : span("flow-arrow", step));
+          code.lastElementChild.classList.add("flow-line");
+          code.lastElementChild.style.setProperty("--i", String(hop));
+        });
+        line("]]");
+        watchFlow(code);
+        line();
+      }
       line(span("comment", "-- ── " + text("notas", "notes") + " ──"));
       line("project.notes = {");
       L(project.bullets).forEach((note) => {
@@ -2005,6 +2075,7 @@
         name,
         project.context ? h("p", null, L(project.context)) : null,
         h("p", null, "Stack: " + stack.join(", ") + "."),
+        flow ? h("p", null, text("Fluxo: ", "Flow: ") + flow.filter((step) => !/^\s/.test(step)).map((step) => step.replace(/\s{2,}.*$/, "").trim()).join(" → ") + ".") : null,
         h("ul", null, L(project.bullets).map((note) => h("li", null, note))),
         // O destaque só entra se ainda não estiver nas notas, para não ser lido duas vezes.
         project.highlight && !L(project.bullets).some((note) => note.toLowerCase().includes(L(project.highlight).toLowerCase()))
@@ -2073,7 +2144,8 @@
     line();
     line(keyword("return "), "lucas");
     line();
-    const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
+    // A carreira como saltos de rede (traceroute) fica a um clique da página inicial.
+    const links = ["about", "experience", "traceroute", "contact"].map((id) => action(n(id), route(id)));
     line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
     writeSummary(
       P.name,
@@ -2089,6 +2161,18 @@
       P.email,
       P.linkedin.replace("https://www.", ""),
     ]);
+  }
+
+  // O pacote só percorre o diagrama quando ele aparece na tela.
+  function watchFlow(code) {
+    const first = code.querySelector(".flow-line");
+    if (!first || still() || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      code.querySelectorAll(".flow-line").forEach((row) => row.classList.add("live"));
+    }, { threshold: 1 });
+    observer.observe(first);
   }
 
   // O arquivo "abre" linha por linha.
@@ -2109,6 +2193,7 @@
     $("#file-nav").hidden = index < 0;
     browse.hidden = index >= 0;
     $("#file-index").textContent = index >= 0 ? (index + 1) + "/" + C.projects.length : "";
+    updateAction();
   }
 
   function openFile(index) {
@@ -2136,6 +2221,7 @@
     inspector.hidden = true;
     browse.setAttribute("aria-expanded", "false");
     tracking.selectLine(null);
+    updateAction();
   }
 
   function previewProject(index, scroll = false) {
@@ -2164,6 +2250,7 @@
     browse.setAttribute("aria-expanded", "true");
     tracking.selectLine(row.querySelector("a"));
     if (scroll) inspector.scrollIntoView({ block: "nearest" });
+    updateAction();
   }
 
   browse.addEventListener("click", () => {
@@ -2181,6 +2268,15 @@
     $("#code").classList.remove("opening");
     tracking.toggleReplay();
   });
+  $("#theme-cycle").addEventListener("click", (event) => cycleTheme(undefined, event.currentTarget));
+  // O olho repara nos links de contato: olha para eles e pisca uma vez.
+  const CONTACT = 'a[href^="mailto:"], a[href*="linkedin.com"], a[download], #github';
+  const lookAt = (event) => {
+    const link = event.target.closest?.(CONTACT);
+    if (link && !link.contains(event.relatedTarget)) tracking.look(link);
+  };
+  portfolio.addEventListener("pointerover", lookAt);
+  portfolio.addEventListener("focusin", lookAt);
   $(".eye-space").addEventListener("click", (event) => {
     cycleTheme(undefined, event.currentTarget);
     tracking.blink();
@@ -2198,6 +2294,11 @@
   function renderPortfolio() {
     updateEditorTheme();
     $(".editor-header h1 .sr-only").textContent = `${P.name}, ${L(P.role)}`;
+    // Currículo e e-mail no cabeçalho: o que um recrutador procura primeiro.
+    Object.assign($("#header-cv"), { href: cvUrl(), download: CV_NAMES[state.lang], textContent: L({ pt: "currículo ↓", en: "resume ↓" }) });
+    Object.assign($("#header-email"), { href: "mailto:" + P.email, textContent: "email" });
+    $("#header-cv").setAttribute("aria-label", L({ pt: "Baixar currículo (PDF)", en: "Download resume (PDF)" }));
+    $("#theme-cycle").textContent = ":" + L({ pt: "tema", en: "theme" });
     $("#change-language").textContent = otherLang();
     $("#change-language").setAttribute("aria-label", T("langToggle"));
     exInput.setAttribute("aria-label", T("input"));
@@ -2222,7 +2323,10 @@
 
   function updateAction() {
     const value = exInput.value.trimStart().replace(/^:/, "");
-    $("#ex-action").textContent = value ? ":" + T("run").toLowerCase() : ":theme";
+    // Com o campo vazio, enter faz o próximo passo natural: ver os projetos,
+    // abrir o selecionado ou, dentro de um arquivo, ir para o próximo.
+    const idle = fileIndex >= 0 ? L({ pt: "próximo", en: "next" }) : projectIndex >= 0 ? L({ pt: "abrir", en: "open" }) : n("projects");
+    $("#ex-action").textContent = ":" + (value ? T("run").toLowerCase() : idle);
     suggestion = "";
     if (value) {
       const { before, candidates } = completionOptions(value);
@@ -2260,7 +2364,11 @@
       openFile(-1);
     } else if (target >= 0) {
       openFile(target);
-    } else if (!command || (changeColor && (!color || THEMES[color]))) {
+    } else if (!command) {
+      if (fileIndex >= 0) openFile(fileIndex + 1);
+      else if (projectIndex >= 0) $("#open-project").click();
+      else previewProject(0, true);
+    } else if (changeColor && (!color || THEMES[color])) {
       cycleTheme(color);
     } else {
       pendingCommand = command;
@@ -2322,10 +2430,44 @@
   });
 
   let started = false;
+  // Troca de modo (editor ↔ terminal) e de arquivo ganham uma transição; a
+  // primeira exibição não.
+  let viewShown = false;
   function showView() {
     const command = pendingCommand || commandFromHash();
     pendingCommand = "";
     const showTerminal = location.hash === "#terminal" || Boolean(command);
+    const apply = () => applyView(command, showTerminal);
+    const modeChange = viewShown && showTerminal !== portfolio.hidden;
+    const file = showTerminal ? fileIndex : fileFromHash();
+    const fileChange = viewShown && !showTerminal && !portfolio.hidden && file !== fileIndex;
+    viewShown = true;
+    if (modeChange) transition("mode", apply);
+    else if (fileChange) fileTransition(apply, file, fileIndex);
+    else apply();
+  }
+
+  // Lista → arquivo: o nome do projeto na lista vira o título do arquivo (e o
+  // contrário na volta). Entre arquivos, o título só se transforma.
+  function fileTransition(update, to, from) {
+    if (still() || !document.startViewTransition) return update();
+    const title = $("#file-title");
+    const link = (i) => projectRows[i]?.querySelector("a");
+    const tag = (el) => el && (el.style.viewTransitionName = "file-title");
+    title.style.viewTransitionName = "";
+    tag(from < 0 && link(to) ? link(to) : title);
+    const t = transition("file", () => {
+      update();
+      title.style.viewTransitionName = "";
+      tag(to < 0 && link(from) ? link(from) : title);
+    });
+    t?.finished.finally(() => {
+      title.style.viewTransitionName = "";
+      projectRows.forEach((row) => (row.querySelector("a").style.viewTransitionName = ""));
+    });
+  }
+
+  function applyView(command, showTerminal) {
     const returningHome = portfolio.hidden;
     portfolio.hidden = showTerminal;
     terminal.hidden = !showTerminal;
@@ -2359,7 +2501,7 @@
   applyLang();
   updateClock();
   setInterval(updateClock, 15000);
-  if (window.ResizeObserver) new ResizeObserver(() => placeTabMark(false)).observe(windowsEl);
+  if (window.ResizeObserver) new ResizeObserver(() => { placeTabMark(false); fadeTabs(); }).observe(windowsEl);
   window.addEventListener("hashchange", showView);
   showView();
 })();

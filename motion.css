@@ -1,6 +1,7 @@
 /*
- * Animações. Tudo aqui só vale com prefers-reduced-motion: no-preference,
- * e o botão "pausar" da página inicial (data-motion="off") desliga tudo.
+ * Animações. O movimento só vale com prefers-reduced-motion: no-preference;
+ * com "reduce", ficam só trocas curtas de opacidade e cor (fim do arquivo).
+ * O botão "pausar" da página inicial (data-motion="off") desliga tudo.
  */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -39,14 +40,14 @@
   }
 
   /* Banner: os blocos sobem da esquerda para a direita, depois vem a sombra */
-  .banner .fill rect {
+  .banner:not(.settled) .fill rect {
     transform-box: fill-box;
     transform-origin: 50% 100%;
     animation: stack 0.34s cubic-bezier(0.2, 1.5, 0.4, 1) var(--d, 0ms) backwards;
   }
 
-  .banner .shade {
-    animation: fade 0.4s 0.6s backwards;
+  .banner:not(.settled) .shade {
+    animation: fade 0.4s 0.45s backwards;
   }
 
   @keyframes stack {
@@ -61,13 +62,9 @@
     }
   }
 
-  /* LEDs do rack (duração e atraso aleatórios vêm do JS) */
+  /* Rack: um único LED de atividade, lento; os outros ficam acesos */
   .rack .led-act {
-    animation: activity 1s steps(1, end) infinite;
-  }
-
-  .rack .led-ok {
-    animation: breathe 2.8s ease-in-out infinite;
+    animation: activity 2.6s steps(1, end) infinite;
   }
 
   @keyframes activity {
@@ -76,10 +73,6 @@
     35% { opacity: 1; }
     55% { opacity: 0.35; }
     65% { opacity: 1; }
-  }
-
-  @keyframes breathe {
-    50% { opacity: 0.45; }
   }
 
   /* Aba ativa desliza pela barra de status */
@@ -131,6 +124,21 @@
     from {
       opacity: 0;
       translate: -0.8ch 0;
+    }
+  }
+
+  /* Runbook: um "pacote" percorre o diagrama uma vez, etapa por etapa */
+  .flow-line.live .flow-step {
+    animation: packet 0.7s ease-out calc(var(--i, 0) * 0.32s) both;
+  }
+
+  .flow-line.live .flow-arrow {
+    animation: packet 0.7s ease-out calc((var(--i, 0) + 0.5) * 0.32s) both;
+  }
+
+  @keyframes packet {
+    35% {
+      color: var(--orange);
     }
   }
 
@@ -198,13 +206,13 @@
   /* Troca de tema: um círculo se abre a partir do clique              */
   /* ---------------------------------------------------------------- */
 
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
+  :root.vt-morph::view-transition-old(root),
+  :root.vt-morph::view-transition-new(root) {
     animation: none;
     mix-blend-mode: normal;
   }
 
-  ::view-transition-new(root) {
+  :root.vt-morph::view-transition-new(root) {
     animation: morph 0.6s cubic-bezier(0.6, 0, 0.2, 1);
   }
 
@@ -214,6 +222,101 @@
     }
     to {
       clip-path: circle(var(--morph-r, 150%) at var(--morph-x, 50%) var(--morph-y, 50%));
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------------------------------------------------------------- */
+  /* Lista → arquivo: o nome do projeto vira o título do arquivo       */
+  /* ---------------------------------------------------------------- */
+
+  :root.vt-file::view-transition-group(file-title) {
+    animation-duration: 0.28s;
+    animation-timing-function: cubic-bezier(0.3, 0.8, 0.2, 1);
+  }
+
+  /* O texto não estica: cada imagem fica no tamanho natural, presa à esquerda */
+  :root.vt-file::view-transition-old(file-title),
+  :root.vt-file::view-transition-new(file-title) {
+    width: auto;
+    height: 100%;
+    object-fit: none;
+    object-position: left center;
+  }
+
+  :root.vt-file::view-transition-old(root),
+  :root.vt-file::view-transition-new(root) {
+    animation-duration: 0.2s;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Editor ↔ terminal: um modo recua, o outro sobe                    */
+  /* ---------------------------------------------------------------- */
+
+  :root.vt-mode::view-transition-old(root) {
+    animation: mode-out 0.18s ease-in both;
+  }
+
+  :root.vt-mode::view-transition-new(root) {
+    animation: mode-in 0.32s cubic-bezier(0.3, 0.8, 0.2, 1) 0.06s both;
+  }
+
+  @keyframes mode-out {
+    to {
+      opacity: 0;
+      scale: 0.985;
+    }
+  }
+
+  @keyframes mode-in {
+    from {
+      opacity: 0;
+      translate: 0 0.6rem;
+    }
+  }
+}
+
+/* Movimento reduzido: sem deslocamentos, mas o feedback de estado continua,
+   com mudanças de opacidade e cor curtas. */
+@media (prefers-reduced-motion: reduce) {
+  #inspector:not([hidden]),
+  #inspector.swap [aria-live] {
+    animation: calm 0.12s ease-out backwards;
+  }
+
+  #summary {
+    opacity: 0;
+    transition:
+      opacity 0.12s ease-out,
+      display 0.12s allow-discrete,
+      overlay 0.12s allow-discrete;
+  }
+
+  #summary:popover-open {
+    opacity: 1;
+  }
+
+  @starting-style {
+    #summary:popover-open {
+      opacity: 0;
+    }
+  }
+
+  #keys .key-row button,
+  #portfolio .code-line a,
+  .win,
+  .status-btn {
+    transition: color 0.12s, background-color 0.12s, border-color 0.12s;
+  }
+
+  #keys .key-row button.hit {
+    transition: none;
+  }
+
+  @keyframes calm {
+    from {
+      opacity: 0;
     }
   }
 }

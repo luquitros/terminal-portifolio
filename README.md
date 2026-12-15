@@ -30,12 +30,12 @@ O currículo principal é o em português (`assets/cv/lucas-bandeira-de-freitas-
 | Portfólio | Arquivos | Extras | Terminal |
 | --- | --- | --- | --- |
 | `sobre` / `about` | `ls` | `neofetch` | `help` |
-| `experiencia` / `experience` | `cd` | `repos` (API do GitHub) | `idioma` / `lang` |
+| `experiência` / `experience` | `cd` | `repos` (API do GitHub) | `idioma` / `lang` |
 | `skills` | `cat` | `traceroute` | `tema` / `theme` |
-| `projetos [n]` / `projects [n]` | `tree` | `abrir` / `open` | `historico` / `history` |
-| `formacao` / `education` | `pwd` | `copiar` / `copy` | `limpar` / `clear` |
-| `contato` / `contact` | | | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
-| `curriculo` / `resume` | | | |
+| `projetos [n]` / `projects [n]` | `tree` | `abrir` / `open` | `histórico` / `history` |
+| `formação` / `education` | `pwd` | `copiar` / `copy` | `limpar` / `clear` |
+| `contato` / `contact` | | `changelog` | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
+| `currículo` / `resume` | | | |
 
 Os comandos funcionam nos dois idiomas, com ou sem acento. Também há alguns easter eggs (`sudo`, `exit`, `rm`, `ping`).
 
@@ -51,6 +51,10 @@ Os comandos funcionam nos dois idiomas, com ou sem acento. Também há alguns ea
 Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact`... O idioma é detectado pelo navegador e pode ser forçado com `?lang=en` ou `?lang=pt`.
 
 Na página inicial, cada projeto abre como um arquivo `.lua` no próprio editor, em `#editor/<slug>` (por exemplo `#editor/iot-messaging`). Lá, `↑` `↓` (ou `←` `→`) trocam de projeto e `Esc` ou `:q` voltam para `portfolio.lua`; `:e 3` abre um projeto pelo número ou nome.
+
+### Projetos como runbook
+
+Em `js/content.js`, um projeto pode ter `flow`: o diagrama do fluxo, uma etapa por linha (linhas recuadas são as setas; texto depois de dois espaços é anotação). Ele aparece como `project.flow` no arquivo do projeto e vira uma frase ("Fluxo: a → b → c") para leitores de tela. Hoje os dois projetos de infraestrutura têm um.
 
 ### Temas
 
