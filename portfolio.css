@@ -154,7 +154,14 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   color: var(--note);
 }
 
-.filename span { margin-right: auto; }
+.filename > span { margin-right: auto; }
+#file-nav { display: flex; align-items: center; gap: 0.6ch; color: var(--note); }
+#portfolio #file-nav button { color: var(--copy); min-width: 2em; }
+#portfolio #file-nav button:hover { color: var(--mint); }
+#portfolio #close-file { margin-left: 1.4ch; }
+.code-line.eof { counter-increment: none; }
+.code-line.eof::before { content: "~"; text-align: left; color: var(--quiet); }
+.code-line.hang { padding-left: calc(var(--gutter) + 3ch); text-indent: -3ch; }
 #portfolio .filename button { color: var(--copy); }
 #portfolio .filename button:hover, #portfolio #browse[aria-expanded="true"] { color: var(--mint); }
 #portfolio .eye-space { display: block; cursor: pointer; }
@@ -318,6 +325,8 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   #portfolio .inspector-bar button { min-width: 3em; min-height: 3em; }
   .filename { flex-wrap: wrap; gap: 0.5em 2ch; }
   .filename button { min-height: 2.5em; }
+  #portfolio #file-nav button { min-width: 2.6em; }
+  .code-line.eof { display: none; }
   .project-line { padding-block: 0.32em; }
   #keys .key-row button { height: 2.2em; }
   .editor-header { padding-top: 12px; }
@@ -336,7 +345,7 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
 @media (max-width: 540px) {
   #portfolio { --gutter: 3.4ch; font-size: 12px; }
   .editor-header, .editor-footer { padding-inline: 1ch; gap: 1.5ch; }
-  .filename span { width: 100%; }
+  .filename > span { width: 100%; }
   .vim-status span:last-child { display: none; }
   .code-line { padding-right: 0.5ch; }
   .key-space { margin-top: 18px; }
