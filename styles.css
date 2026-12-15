@@ -247,6 +247,10 @@ pre {
   display: none;
 }
 
+.statusbar__windows.more {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+
 .win,
 .status-btn {
   appearance: none;

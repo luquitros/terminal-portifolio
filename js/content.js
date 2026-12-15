@@ -22,10 +22,12 @@ window.PORTFOLIO = {
       pt: [
         "Trabalho com suporte e infraestrutura de TI no Armazém Cruzeiro do Sul, em Imperatriz (MA). No dia a dia atendo usuários em N1/N2, administro máquinas virtuais, acompanho o ERP WinThor na TOTVS Cloud e monitoro a rede com UniFi e pfSense.",
         "Também desenvolvo projetos de monitoramento, mensageria e análise de dados com Docker, Prometheus, Grafana e Python. Curso Análise e Desenvolvimento de Sistemas na Facimp Wyden e tenho a certificação AWS Academy Cloud Foundations.",
+        "Antes da TI, trabalhei com atendimento comercial e dei aulas de informática básica.",
       ],
       en: [
         "I work in IT support and infrastructure at Armazém Cruzeiro do Sul in Imperatriz, Brazil. Day to day I handle Tier 1/2 support for internal users, administer virtual machines, keep the WinThor ERP running on TOTVS Cloud and monitor the network with UniFi and pfSense.",
         "I also build monitoring, messaging and data projects with Docker, Prometheus, Grafana and Python. I'm studying Systems Analysis and Development at Facimp Wyden and hold the AWS Academy Cloud Foundations credential.",
+        "Before IT, I worked in sales and customer service and taught introductory computer classes.",
       ],
     },
   },
@@ -42,22 +44,16 @@ window.PORTFOLIO = {
       current: true,
       bullets: {
         pt: [
-          "Prestação de suporte técnico N1/N2 a usuários internos, diagnosticando e resolvendo incidentes de hardware, software e conectividade.",
-          "Suporte a sistemas corporativos e ao ERP WinThor, com acompanhamento de chamados e documentação de procedimentos técnicos.",
-          "Monitoramento da disponibilidade e operação do ERP WinThor em ambiente SaaS hospedado na infraestrutura TOTVS Cloud.",
-          "Criação, configuração e administração de máquinas virtuais (VMs) para atender às demandas de infraestrutura e operações de TI.",
-          "Execução e acompanhamento de atualizações de rotinas e componentes do WinThor, contribuindo para a estabilidade do sistema e a continuidade operacional.",
-          "Monitoramento da infraestrutura de rede com UniFi e pfSense, acompanhando disponibilidade, conectividade e desempenho dos dispositivos.",
-          "Criação, edição e formatação de documentos e planilhas para organizar informações e apoiar rotinas administrativas e operacionais.",
+          "Suporte técnico N1/N2 a usuários internos: diagnóstico e resolução de incidentes de hardware, software e conectividade.",
+          "Suporte ao ERP WinThor (SaaS na TOTVS Cloud): monitoramento da disponibilidade, atualização de rotinas e componentes, acompanhamento de chamados e documentação de procedimentos.",
+          "Criação, configuração e administração de máquinas virtuais (VMs) para as demandas de infraestrutura e operações de TI.",
+          "Monitoramento da rede com UniFi e pfSense: disponibilidade, conectividade e desempenho dos dispositivos.",
         ],
         en: [
-          "Provide Tier 1/Tier 2 technical support to internal users, diagnosing and resolving hardware, software and connectivity incidents.",
-          "Support corporate systems and the WinThor ERP, tracking incidents and documenting technical procedures.",
-          "Monitor the availability and operation of the WinThor ERP in a SaaS environment hosted on TOTVS Cloud infrastructure.",
-          "Create, configure and administer virtual machines (VMs) to meet IT infrastructure and operations needs.",
-          "Run and track updates to WinThor routines and components, contributing to system stability and operational continuity.",
-          "Monitor network infrastructure with UniFi and pfSense, tracking device availability, connectivity and performance.",
-          "Create, edit and format documents and spreadsheets to organize information and support administrative and operational routines.",
+          "Tier 1/2 support for internal users: diagnosing and resolving hardware, software and connectivity incidents.",
+          "Support for the WinThor ERP (SaaS on TOTVS Cloud): availability monitoring, updates to routines and components, incident tracking and documentation of procedures.",
+          "Create, configure and administer virtual machines (VMs) for IT infrastructure and operations needs.",
+          "Network monitoring with UniFi and pfSense: device availability, connectivity and performance.",
         ],
       },
     },
@@ -139,6 +135,35 @@ window.PORTFOLIO = {
       slug: "printer-monitoring",
       name: { pt: "Monitoramento de Impressoras e Infraestrutura", en: "Printer & Infrastructure Monitoring" },
       stack: "Docker, Prometheus, Grafana, SNMP",
+      // Fluxo do runbook: linhas que começam com letra são etapas (viram o resumo
+      // para leitores de tela); as recuadas são as setas. Depois de dois espaços
+      // vem uma anotação que o resumo ignora.
+      flow: {
+        pt: [
+          "impressoras Brother",
+          "  │ snmp: páginas, suprimentos",
+          "  ▼",
+          "snmp-exporter   (docker)",
+          "  │ métricas",
+          "  ▼",
+          "prometheus      (docker)",
+          "  │ consultas",
+          "  ▼",
+          "grafana         (docker)",
+        ],
+        en: [
+          "Brother printers",
+          "  │ snmp: pages, supplies",
+          "  ▼",
+          "snmp-exporter   (docker)",
+          "  │ metrics",
+          "  ▼",
+          "prometheus      (docker)",
+          "  │ queries",
+          "  ▼",
+          "grafana         (docker)",
+        ],
+      },
       bullets: {
         pt: [
           "Monitoramento de dispositivos Brother via SNMP, coletando métricas como contagem de páginas e nível de suprimentos.",
@@ -154,6 +179,26 @@ window.PORTFOLIO = {
       slug: "iot-messaging",
       name: { pt: "Sistema de Mensageria IoT", en: "IoT Messaging System" },
       stack: "Python, RabbitMQ, AMQP, Docker",
+      flow: {
+        pt: [
+          "sensores → produtor (python)",
+          "  │ amqp",
+          "  ▼",
+          "rabbitmq (docker)",
+          "  │ amqp, mesma rede",
+          "  ▼",
+          "consumidor (python)",
+        ],
+        en: [
+          "sensors → producer (python)",
+          "  │ amqp",
+          "  ▼",
+          "rabbitmq (docker)",
+          "  │ amqp, same network",
+          "  ▼",
+          "consumer (python)",
+        ],
+      },
       bullets: {
         pt: [
           "Desenvolvimento de arquitetura produtor–consumidor para envio e recebimento de dados de sensores com RabbitMQ.",

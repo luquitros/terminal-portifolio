@@ -187,7 +187,7 @@
       title: `${P.name} | Cloud & Infraestrutura de TI`,
       input: "Digite um comando",
       shellPane: "terminal",
-      sidePane: "resumo",
+      sidePane: "perfil",
       lastLogin: "Último acesso",
       nav: "Seções do portfólio",
       langToggle: "Mudar o idioma para inglês",
@@ -927,7 +927,7 @@
   });
   def({
     id: "experience",
-    name: { pt: "experiencia", en: "experience" },
+    name: { pt: "experiência", en: "experience" },
     aliases: ["exp", "trabalho", "work", "jobs"],
     group: "portfolio",
     window: true,
@@ -966,7 +966,7 @@
   });
   def({
     id: "education",
-    name: { pt: "formacao", en: "education" },
+    name: { pt: "formação", en: "education" },
     aliases: ["edu", "certificacoes", "certs", "cursos", "courses", "idiomas", "languages"],
     group: "portfolio",
     window: true,
@@ -984,7 +984,7 @@
   });
   def({
     id: "resume",
-    name: { pt: "curriculo", en: "resume" },
+    name: { pt: "currículo", en: "resume" },
     aliases: ["cv", "pdf"],
     group: "portfolio",
     window: true,
@@ -1227,7 +1227,7 @@
   });
   def({
     id: "history",
-    name: { pt: "historico", en: "history" },
+    name: { pt: "histórico", en: "history" },
     group: "shell",
     desc: desc("comandos já digitados; history -c apaga", "past commands; history -c clears them"),
     run: (args) => {
@@ -1437,6 +1437,13 @@
     append(ctx, out);
     const failed = isError(out);
     if (d.window && !failed) setWindow(d.id, argv.slice(1));
+    // Comandos sem aba (help, ls, neofetch...) deixam de destacar a aba anterior;
+    // idioma e tema só mudam a aparência e mantêm a aba.
+    else if (!failed && state.window && !["lang", "theme"].includes(d.id)) {
+      state.window = null;
+      renderStatus();
+      if (location.hash !== "#terminal") history.replaceState(null, "", "#terminal");
+    }
     return !failed;
   }
 
@@ -1523,7 +1530,7 @@
       before = first[1];
       partial = norm(first[2]);
       const visible = [...new Set(DEFS.filter((d) => !d.hidden).map(nameOf))];
-      candidates = visible.filter((c) => c.startsWith(partial));
+      candidates = visible.filter((c) => norm(c).startsWith(partial));
       if (!candidates.length) candidates = [...REG.keys()].filter((c) => c.startsWith(partial) && !REG.get(c).hidden);
     } else {
       const idx = value.search(/\S*$/);
@@ -1614,6 +1621,12 @@
     tabMark.style.transition = "";
   }
 
+  // Esmaece a borda da barra de abas enquanto houver abas escondidas à direita.
+  function fadeTabs() {
+    windowsEl.classList.toggle("more", windowsEl.scrollLeft + windowsEl.clientWidth < windowsEl.scrollWidth - 2);
+  }
+  windowsEl.addEventListener("scroll", fadeTabs, { passive: true });
+
   function renderStatus() {
     const scroll = windowsEl.scrollLeft;
     windowsEl.replaceChildren(
@@ -1636,6 +1649,7 @@
     );
     windowsEl.scrollLeft = scroll;
     placeTabMark();
+    fadeTabs();
     const active = windowsEl.querySelector('[aria-current="true"]');
     if (active) {
       const left = active.offsetLeft;
@@ -1652,7 +1666,8 @@
   function setWindow(id, args = []) {
     state.window = id;
     renderStatus();
-    const hash = `#${[nameOf(byId[id]), ...args].map(encodeURIComponent).join("/")}`;
+    // Endereços sem acento (#experiencia), mesmo com o rótulo acentuado na tela.
+    const hash = `#${[norm(nameOf(byId[id])), ...args].map(encodeURIComponent).join("/")}`;
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
@@ -1949,7 +1964,7 @@
     const keyword = (text) => span("keyword", text);
     const literal = (value) => span("literal", `"${value}"`);
     const field = (key, value) => line("  ", span("field", key.padEnd(9)), " = ", literal(value), ",");
-    const route = (id) => "#" + nameOf(byId[id]);
+    const route = (id) => "#" + norm(nameOf(byId[id]));
     const action = (label, href) => h("a", { href }, label);
     const section = (id) => line(span("comment", "-- ── "), action(n(id), route(id)), span("comment", " ──"));
     const typingLine = () => line(span("comment", "-- "), h("span", { id: "typing" }), h("span", { id: "caret", "aria-hidden": "true" }));
@@ -1976,6 +1991,18 @@
       }
       line("}");
       line();
+      const flow = project.flow && L(project.flow);
+      if (flow) {
+        line(span("comment", "-- ── " + text("fluxo", "flow") + " ──"));
+        line("project.flow = [[");
+        flow.forEach((step) => {
+          const [, name, note = ""] = step.match(/^(\S.*?)(\s{2,}.*)?$/) || [];
+          line("  ", name ? [span("flow-step", name), span("flow-arrow", note)] : span("flow-arrow", step));
+          code.lastElementChild.classList.add("flow-line");
+        });
+        line("]]");
+        line();
+      }
       line(span("comment", "-- ── " + text("notas", "notes") + " ──"));
       line("project.notes = {");
       L(project.bullets).forEach((note) => {
@@ -2005,6 +2032,7 @@
         name,
         project.context ? h("p", null, L(project.context)) : null,
         h("p", null, "Stack: " + stack.join(", ") + "."),
+        flow ? h("p", null, text("Fluxo: ", "Flow: ") + flow.filter((step) => !/^\s/.test(step)).map((step) => step.replace(/\s{2,}.*$/, "").trim()).join(" → ") + ".") : null,
         h("ul", null, L(project.bullets).map((note) => h("li", null, note))),
         // O destaque só entra se ainda não estiver nas notas, para não ser lido duas vezes.
         project.highlight && !L(project.bullets).some((note) => note.toLowerCase().includes(L(project.highlight).toLowerCase()))
@@ -2109,6 +2137,7 @@
     $("#file-nav").hidden = index < 0;
     browse.hidden = index >= 0;
     $("#file-index").textContent = index >= 0 ? (index + 1) + "/" + C.projects.length : "";
+    updateAction();
   }
 
   function openFile(index) {
@@ -2136,6 +2165,7 @@
     inspector.hidden = true;
     browse.setAttribute("aria-expanded", "false");
     tracking.selectLine(null);
+    updateAction();
   }
 
   function previewProject(index, scroll = false) {
@@ -2164,6 +2194,7 @@
     browse.setAttribute("aria-expanded", "true");
     tracking.selectLine(row.querySelector("a"));
     if (scroll) inspector.scrollIntoView({ block: "nearest" });
+    updateAction();
   }
 
   browse.addEventListener("click", () => {
@@ -2181,6 +2212,7 @@
     $("#code").classList.remove("opening");
     tracking.toggleReplay();
   });
+  $("#theme-cycle").addEventListener("click", (event) => cycleTheme(undefined, event.currentTarget));
   $(".eye-space").addEventListener("click", (event) => {
     cycleTheme(undefined, event.currentTarget);
     tracking.blink();
@@ -2198,6 +2230,11 @@
   function renderPortfolio() {
     updateEditorTheme();
     $(".editor-header h1 .sr-only").textContent = `${P.name}, ${L(P.role)}`;
+    // Currículo e e-mail no cabeçalho: o que um recrutador procura primeiro.
+    Object.assign($("#header-cv"), { href: cvUrl(), download: CV_NAMES[state.lang], textContent: L({ pt: "currículo ↓", en: "resume ↓" }) });
+    Object.assign($("#header-email"), { href: "mailto:" + P.email, textContent: "email" });
+    $("#header-cv").setAttribute("aria-label", L({ pt: "Baixar currículo (PDF)", en: "Download resume (PDF)" }));
+    $("#theme-cycle").textContent = ":" + L({ pt: "tema", en: "theme" });
     $("#change-language").textContent = otherLang();
     $("#change-language").setAttribute("aria-label", T("langToggle"));
     exInput.setAttribute("aria-label", T("input"));
@@ -2222,7 +2259,10 @@
 
   function updateAction() {
     const value = exInput.value.trimStart().replace(/^:/, "");
-    $("#ex-action").textContent = value ? ":" + T("run").toLowerCase() : ":theme";
+    // Com o campo vazio, enter faz o próximo passo natural: ver os projetos,
+    // abrir o selecionado ou, dentro de um arquivo, ir para o próximo.
+    const idle = fileIndex >= 0 ? L({ pt: "próximo", en: "next" }) : projectIndex >= 0 ? L({ pt: "abrir", en: "open" }) : n("projects");
+    $("#ex-action").textContent = ":" + (value ? T("run").toLowerCase() : idle);
     suggestion = "";
     if (value) {
       const { before, candidates } = completionOptions(value);
@@ -2260,7 +2300,11 @@
       openFile(-1);
     } else if (target >= 0) {
       openFile(target);
-    } else if (!command || (changeColor && (!color || THEMES[color]))) {
+    } else if (!command) {
+      if (fileIndex >= 0) openFile(fileIndex + 1);
+      else if (projectIndex >= 0) $("#open-project").click();
+      else previewProject(0, true);
+    } else if (changeColor && (!color || THEMES[color])) {
       cycleTheme(color);
     } else {
       pendingCommand = command;
@@ -2359,7 +2403,7 @@
   applyLang();
   updateClock();
   setInterval(updateClock, 15000);
-  if (window.ResizeObserver) new ResizeObserver(() => placeTabMark(false)).observe(windowsEl);
+  if (window.ResizeObserver) new ResizeObserver(() => { placeTabMark(false); fadeTabs(); }).observe(windowsEl);
   window.addEventListener("hashchange", showView);
   showView();
 })();

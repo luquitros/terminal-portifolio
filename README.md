@@ -52,6 +52,10 @@ Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact
 
 Na página inicial, cada projeto abre como um arquivo `.lua` no próprio editor, em `#editor/<slug>` (por exemplo `#editor/iot-messaging`). Lá, `↑` `↓` (ou `←` `→`) trocam de projeto e `Esc` ou `:q` voltam para `portfolio.lua`; `:e 3` abre um projeto pelo número ou nome.
 
+### Projetos como runbook
+
+Em `js/content.js`, um projeto pode ter `flow`: o diagrama do fluxo, uma etapa por linha (linhas recuadas são as setas; texto depois de dois espaços é anotação). Ele aparece como `project.flow` no arquivo do projeto e vira uma frase ("Fluxo: a → b → c") para leitores de tela. Hoje os dois projetos de infraestrutura têm um.
+
 ### Temas
 
 Terminal e página inicial usam a mesma paleta. Sem uma escolha salva, o site segue o sistema: `carbon` (escuro) ou `paper` (claro). O botão de tema, o clique no olho e `Enter` vazio alternam entre os dois; `petrol`, `graphite` e `phosphor` continuam disponíveis com `tema <nome>` no terminal ou `:colorscheme <nome>` no editor.
