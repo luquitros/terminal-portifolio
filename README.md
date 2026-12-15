@@ -51,6 +51,7 @@ Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact
 ```
 index.html          estrutura da página (painéis tmux e barra de status)
 styles.css          temas (petrol, graphite, phosphor, paper) e layout
+motion.css          animações (respeitam prefers-reduced-motion e o botão "pausar")
 js/content.js       conteúdo do CV em PT/EN
 js/terminal.js      motor do terminal: comandos, arquivos virtuais, histórico
 assets/cv/          currículo em PDF (pt principal, en alternativo)

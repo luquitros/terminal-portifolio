@@ -1,0 +1,227 @@
+/*
+ * Animações. Tudo aqui só vale com prefers-reduced-motion: no-preference,
+ * e o botão "pausar" da página inicial (data-motion="off") desliga tudo.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---------------------------------------------------------------- */
+  /* Terminal                                                          */
+  /* ---------------------------------------------------------------- */
+
+  /* Cada linha da resposta é "impressa" da esquerda para a direita */
+  .pr {
+    animation: print 0.22s steps(9, end) var(--d, 0ms) backwards;
+  }
+
+  .boot > .ln {
+    animation: print 0.16s steps(7, end) backwards;
+  }
+
+  @keyframes print {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 -1ch 0 0);
+    }
+  }
+
+  /* Erros dão um tranco curto, como um beep visual */
+  .pr.err {
+    animation:
+      print 0.22s steps(9, end) var(--d, 0ms) backwards,
+      nudge 0.28s ease-out calc(var(--d, 0ms) + 0.2s);
+  }
+
+  @keyframes nudge {
+    25% { translate: -3px 0; }
+    60% { translate: 2px 0; }
+  }
+
+  /* Banner: os blocos sobem da esquerda para a direita, depois vem a sombra */
+  .banner .fill rect {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: stack 0.34s cubic-bezier(0.2, 1.5, 0.4, 1) var(--d, 0ms) backwards;
+  }
+
+  .banner .shade {
+    animation: fade 0.4s 0.6s backwards;
+  }
+
+  @keyframes stack {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* LEDs do rack (duração e atraso aleatórios vêm do JS) */
+  .rack .led-act {
+    animation: activity 1s steps(1, end) infinite;
+  }
+
+  .rack .led-ok {
+    animation: breathe 2.8s ease-in-out infinite;
+  }
+
+  @keyframes activity {
+    0%, 100% { opacity: 1; }
+    20% { opacity: 0.2; }
+    35% { opacity: 1; }
+    55% { opacity: 0.35; }
+    65% { opacity: 1; }
+  }
+
+  @keyframes breathe {
+    50% { opacity: 0.45; }
+  }
+
+  /* Aba ativa desliza pela barra de status */
+  .tab-mark {
+    transition:
+      translate 0.3s cubic-bezier(0.3, 0.8, 0.2, 1),
+      width 0.3s cubic-bezier(0.3, 0.8, 0.2, 1),
+      opacity 0.2s;
+  }
+
+  .win,
+  .status-btn {
+    transition: color 0.15s;
+  }
+
+  /* Painel de resumo abre deslizando */
+  #summary {
+    opacity: 0;
+    translate: 0 -0.5rem;
+    transition:
+      opacity 0.18s ease-out,
+      translate 0.18s ease-out,
+      display 0.18s allow-discrete,
+      overlay 0.18s allow-discrete;
+  }
+
+  #summary:popover-open {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  @starting-style {
+    #summary:popover-open {
+      opacity: 0;
+      translate: 0 -0.5rem;
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Página inicial (editor)                                           */
+  /* ---------------------------------------------------------------- */
+
+  /* O arquivo "abre" linha por linha */
+  #code.opening .code-line {
+    animation: open-line 0.32s ease-out var(--d, 0ms) backwards;
+  }
+
+  @keyframes open-line {
+    from {
+      opacity: 0;
+      translate: -0.8ch 0;
+    }
+  }
+
+  /* Cursor pisca quando está parado */
+  #caret:not(.busy) {
+    animation: blink 1.05s steps(1, end) infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  /* Faixa de seleção do projeto corre da esquerda para a direita */
+  .project-line {
+    transition: background-size 0.24s cubic-bezier(0.3, 0.8, 0.2, 1);
+  }
+
+  #portfolio .code-line a {
+    transition: color 0.15s, background-color 0.15s;
+  }
+
+  /* Painel do projeto: entra deslizando; ao trocar, o texto vem do lado da seta */
+  #inspector:not([hidden]) {
+    animation: inspect 0.26s cubic-bezier(0.3, 0.8, 0.2, 1) backwards;
+  }
+
+  #inspector.swap [aria-live] {
+    animation: swap 0.24s cubic-bezier(0.3, 0.8, 0.2, 1) backwards;
+  }
+
+  @keyframes inspect {
+    from {
+      opacity: 0;
+      translate: -1.5ch 0;
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes swap {
+    from {
+      opacity: 0;
+      translate: calc(var(--dir, 1) * 2ch) 0;
+    }
+  }
+
+  /* Teclas: afundam ao toque e soltam devagar */
+  #keys .key-row button {
+    transition: background-color 0.3s, color 0.3s, border-color 0.3s, translate 0.2s;
+  }
+
+  #keys .key-row button:is(.hit, :active) {
+    translate: 0 1px;
+    transition: none;
+  }
+
+  /* Rótulo de modo (INSERT, SELECT, REPLAY) */
+  .mode {
+    transition: background-color 0.2s;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Troca de tema: um círculo se abre a partir do clique              */
+  /* ---------------------------------------------------------------- */
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(root) {
+    animation: morph 0.6s cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  @keyframes morph {
+    from {
+      clip-path: circle(0 at var(--morph-x, 50%) var(--morph-y, 50%));
+    }
+    to {
+      clip-path: circle(var(--morph-r, 150%) at var(--morph-x, 50%) var(--morph-y, 50%));
+    }
+  }
+}
+
+/* Botão "pausar": congela tudo */
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}

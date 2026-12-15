@@ -35,6 +35,22 @@
   const REDUCED_MOTION = media("(prefers-reduced-motion: reduce)");
   const TOUCH = media("(pointer: coarse)");
 
+  // Animações respeitam o sistema (prefers-reduced-motion) e o botão "pausar" da página inicial.
+  const still = () => REDUCED_MOTION || document.documentElement.dataset.motion === "off";
+
+  // Troca de tema com um círculo que se abre a partir do elemento clicado.
+  function morph(update, from) {
+    if (still() || !document.startViewTransition) return update();
+    const box = from && from.getBoundingClientRect();
+    const x = box && box.width ? box.left + box.width / 2 : innerWidth / 2;
+    const y = box && box.height ? box.top + box.height / 2 : innerHeight / 2;
+    const root = document.documentElement.style;
+    root.setProperty("--morph-x", `${x}px`);
+    root.setProperty("--morph-y", `${y}px`);
+    root.setProperty("--morph-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+    document.startViewTransition(update);
+  }
+
   const THEMES = {
     petrol: "#0b1d23",
     graphite: "#0d1117",
@@ -464,6 +480,7 @@
         rect.setAttribute("y", r * H + dy);
         rect.setAttribute("width", len * W);
         rect.setAttribute("height", H);
+        if (cls === "fill") rect.style.setProperty("--d", `${Math.round((c / cols) * 520 + r * 18)}ms`);
         g.append(rect);
       }
       svg.append(g);
@@ -473,7 +490,7 @@
 
   function rackNode() {
     let led = 0;
-    return h(
+    const rack = h(
       "pre",
       { class: "rack", "aria-hidden": "true" },
       paint(RACK, (ch) => {
@@ -483,6 +500,12 @@
         return ch === " " ? null : "edge";
       }),
     );
+    // Cada LED pisca no seu ritmo, como um rack de verdade.
+    rack.querySelectorAll(".led-act, .led-ok").forEach((led) => {
+      led.style.animationDuration = `${(led.classList.contains("led-act") ? 0.5 : 2.4) + Math.random() * 1.6}s`;
+      led.style.animationDelay = `${-Math.random() * 3}s`;
+    });
+    return rack;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1359,6 +1382,24 @@
     shellTitle.textContent = `bash ${cwdLabel()}`;
   }
 
+  // A resposta aparece linha a linha, como a saída de um programa.
+  function printIn(entry) {
+    if (still() || !entry.isConnected) return;
+    const rows = [];
+    for (const kid of entry.children) {
+      if (kid.classList.contains("echo") || kid.classList.contains("pr")) continue;
+      if (kid instanceof SVGElement) continue;
+      const nested = kid.matches(".timeline, .bullets, .dl, .neofetch, .shortcuts") ? [...kid.children] : [kid];
+      nested.forEach((row, i) => rows.push([row, kid.matches(".dl") ? i % 2 : 0]));
+    }
+    let step = 0;
+    rows.forEach(([row, sameRow]) => {
+      if (!sameRow) step++;
+      row.style.setProperty("--d", `${Math.min(step, 32) * 24}ms`);
+      row.classList.add("pr");
+    });
+  }
+
   function newEntry(raw) {
     const entry = h("section", { class: "entry" });
     if (raw != null) entry.append(h("div", { class: "ln echo" }, promptParts(), " ", span("echo__cmd", raw)));
@@ -1434,6 +1475,7 @@
         }
       }
     }
+    printIn(ctx.entry);
     reveal(ctx.entry);
   }
 
@@ -1557,9 +1599,25 @@
     }
   }
 
+  const tabMark = h("span", { class: "tab-mark", "aria-hidden": "true" });
+
+  // O indicador da aba ativa desliza até ela em vez de saltar.
+  function placeTabMark(animate = true) {
+    const active = windowsEl.querySelector('[aria-current="true"]');
+    tabMark.classList.toggle("on", Boolean(active));
+    if (!active) return;
+    if (!animate || !tabMark.dataset.placed) tabMark.style.transition = "none";
+    tabMark.style.setProperty("--x", `${active.offsetLeft}px`);
+    tabMark.style.setProperty("--w", `${active.offsetWidth}px`);
+    tabMark.dataset.placed = "1";
+    tabMark.getBoundingClientRect();
+    tabMark.style.transition = "";
+  }
+
   function renderStatus() {
     const scroll = windowsEl.scrollLeft;
     windowsEl.replaceChildren(
+      tabMark,
       ...WINDOWS.map((id, i) => {
         const d = byId[id];
         const active = state.window === id;
@@ -1577,6 +1635,7 @@
       }),
     );
     windowsEl.scrollLeft = scroll;
+    placeTabMark();
     const active = windowsEl.querySelector('[aria-current="true"]');
     if (active) {
       const left = active.offsetLeft;
@@ -1598,11 +1657,16 @@
   }
 
   function setTheme(t) {
+    const changed = state.theme !== t;
     state.theme = t;
-    document.documentElement.dataset.theme = t;
-    if (metaTheme) metaTheme.setAttribute("content", THEMES[t]);
     store.set("theme", t);
-    if (themeBtn) renderStatus();
+    const apply = () => {
+      document.documentElement.dataset.theme = t;
+      if (metaTheme) metaTheme.setAttribute("content", THEMES[t]);
+      if (themeBtn) renderStatus();
+    };
+    if (changed && !terminal.hidden) morph(apply, themeBtn);
+    else apply();
   }
 
   function applyLang() {
@@ -1820,6 +1884,7 @@
       lnc("dim", L(P.location)),
       h("div", { class: "shortcuts" }, ...[n("about"), n("experience"), n("projects"), n("resume"), "help"].map((name) => cmd(name))),
     );
+    printIn(entry);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1913,6 +1978,12 @@
     line();
     const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
     line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
+    if (!still()) {
+      code.classList.add("opening");
+      code.querySelectorAll(".code-line").forEach((row, i) => row.style.setProperty("--d", `${i * 16}ms`));
+      clearTimeout(renderSource.timer);
+      renderSource.timer = setTimeout(() => code.classList.remove("opening"), code.children.length * 16 + 500);
+    }
     tracking.setSource(state.lang, [
       L({ pt: "Entre em contato", en: "Get in touch" }),
       P.email,
@@ -1935,7 +2006,15 @@
     if (index === projectIndex && index >= 0 && !scroll) return;
     tracking.stopReplay();
     projectRows[projectIndex]?.classList.remove("selected");
+    const from = projectIndex;
     projectIndex = (index + C.projects.length) % C.projects.length;
+    // Ao trocar de projeto, o texto entra pelo lado da seta usada.
+    if (from >= 0 && from !== projectIndex) {
+      inspector.style.setProperty("--dir", index < from ? -1 : 1);
+      inspector.classList.remove("swap");
+      inspector.offsetWidth;
+      inspector.classList.add("swap");
+    }
     const project = C.projects[projectIndex];
     const row = projectRows[projectIndex];
     row.classList.add("selected");
@@ -1960,18 +2039,21 @@
   $("#close-project").addEventListener("click", closePreview);
   $("#replay").addEventListener("click", () => {
     closePreview();
+    $("#code").classList.remove("opening");
     tracking.toggleReplay();
   });
-  $(".eye-space").addEventListener("click", () => {
-    cycleTheme();
+  $(".eye-space").addEventListener("click", (event) => {
+    cycleTheme(undefined, event.currentTarget);
     tracking.blink();
   });
 
-  function cycleTheme(color) {
+  function cycleTheme(color, from = $("#execute")) {
     editorTheme = color || editorThemes[(editorThemes.indexOf(editorTheme) + 1) % editorThemes.length];
     store.set("editorTheme", editorTheme);
-    updateEditorTheme();
-    tracking.refresh();
+    morph(() => {
+      updateEditorTheme();
+      tracking.refresh();
+    }, from);
   }
 
   function updateEditorTheme() {
@@ -2123,6 +2205,7 @@
   applyLang();
   updateClock();
   setInterval(updateClock, 15000);
+  if (window.ResizeObserver) new ResizeObserver(() => placeTabMark(false)).observe(windowsEl);
   window.addEventListener("hashchange", showView);
   showView();
 })();

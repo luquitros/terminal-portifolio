@@ -248,7 +248,23 @@ pre {
 
 .win[aria-current="true"] {
   color: var(--acc);
-  box-shadow: inset 0 2px var(--acc);
+}
+
+/* Indicador da aba ativa (posicionado pelo JS) */
+.tab-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--w, 0);
+  height: 2px;
+  translate: var(--x, 0) 0;
+  background: var(--acc);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tab-mark.on {
+  opacity: 1;
 }
 
 .win:focus-visible,
