@@ -62,6 +62,10 @@ function createTracking(root, pressEditorKey) {
   let selection;
   let replay;
   let eyelid = 1;
+  // After one full round of phrases without input, typing rests on the first phrase.
+  let rounds = 0;
+  let resting = false;
+  let eyeCache = null;
   let blinkFrame;
   let blinkTimer;
   let releaseTimer;
@@ -75,6 +79,7 @@ function createTracking(root, pressEditorKey) {
 
   function refresh() {
     if (!visible || !caret) return;
+    eyeCache = null;
     origin = canvas.getBoundingClientRect();
     const scale = Math.min(2, window.devicePixelRatio);
     canvas.width = origin.width * scale;
@@ -113,6 +118,46 @@ function createTracking(root, pressEditorKey) {
     ctx.fillText(text, x, y);
   }
 
+  const EYE_GLYPHS = "lucas.portfolio{}[]local:network()_0123456789";
+
+  // Glyph and base brightness of one cell of the eye, before the iris is applied.
+  function eyeCell(row, col) {
+    const edge = Math.abs(row / (14 * eyelid)) + (col / 39) ** 2;
+    if (edge > 1) return null;
+    const noise = (Math.sin(row * 73 + col * 137) + 1) / 2;
+    const index = (col + 39 + (row + 14) * 17) % EYE_GLYPHS.length;
+    return { noise, glyph: EYE_GLYPHS[index], alpha: (0.19 + noise * 0.26) * Math.min(1, (1 - edge) * 5) };
+  }
+
+  // The open eye without its iris barely changes, so it is drawn once and reused;
+  // each frame only repaints the cells around the pupil.
+  function eyeLayer(cx, cy, cell, font) {
+    const scale = Math.min(2, window.devicePixelRatio);
+    const key = [cx, cy, cell, ink, scale].join("|");
+    if (eyeCache?.key === key) return eyeCache;
+    const x0 = Math.floor((cx - 41 * cell) * scale) / scale;
+    const y0 = Math.floor((cy - 25 * cell) * scale) / scale;
+    const w = 84 * cell;
+    const h = 50 * cell;
+    const sheet = document.createElement("canvas");
+    sheet.width = Math.ceil(w * scale);
+    sheet.height = Math.ceil(h * scale);
+    const pen = sheet.getContext("2d");
+    pen.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+    pen.font = font;
+    pen.fillStyle = ink;
+    for (let row = -14; row <= 14; row++) {
+      for (let col = -39; col <= 39; col++) {
+        const base = eyeCell(row, col);
+        if (!base) continue;
+        pen.globalAlpha = base.alpha;
+        pen.fillText(base.glyph, cx + col * cell, cy + row * cell * 1.52);
+      }
+    }
+    eyeCache = { key, sheet, x0, y0, w: sheet.width / scale, h: sheet.height / scale };
+    return eyeCache;
+  }
+
   function drawEye(target) {
     const wide = eye.x > board.x;
     const width = Math.min(eye.w * 0.68, eye.h * 1.82, 310);
@@ -125,28 +170,56 @@ function createTracking(root, pressEditorKey) {
     const py = cy + width * 0.09 * dy / distance * eyelid;
     const radius = width * 0.116;
     const cell = width / 78;
-    const characters = "lucas.portfolio{}[]local:network()_0123456789";
-    ctx.font = (cell * 1.68) + 'px "IBM Plex Mono", monospace';
-    ctx.fillStyle = ink;
+    const font = (cell * 1.68) + 'px "IBM Plex Mono", monospace';
+    const rowHeight = cell * 1.52;
 
     // The eyelids taper at the corners. Vary glyph density across the iris.
-    for (let row = -14; row <= 14; row++) {
-      for (let col = -39; col <= 39; col++) {
-        const x = cx + col * cell;
-        const y = cy + row * cell * 1.52;
-        const edge = Math.abs(row / (14 * eyelid)) + (col / 39) ** 2;
-        if (edge > 1) continue;
-        const depth = Math.hypot(x - px, y - py) / radius;
-        const noise = (Math.sin(row * 73 + col * 137) + 1) / 2;
-        const glint = Math.hypot(x - px + radius * 0.38, y - py + radius * 0.4) < radius * 0.16;
-        if (depth < 0.55 && !glint) continue;
-        let intensity = (0.19 + noise * 0.26) * Math.min(1, (1 - edge) * 5);
-        if (depth < 1.1) intensity = 0.4 + 0.5 * noise;
-        if (depth < 0.65 || glint) intensity = 1;
-        ctx.globalAlpha = intensity;
-        const index = (col + 39 + (row + 14) * 17) % characters.length;
-        ctx.fillText(glint ? "█" : characters[index], x, y);
+    const paint = (row, col) => {
+      const base = eyeCell(row, col);
+      if (!base) return;
+      const x = cx + col * cell;
+      const y = cy + row * rowHeight;
+      const depth = Math.hypot(x - px, y - py) / radius;
+      const glint = Math.hypot(x - px + radius * 0.38, y - py + radius * 0.4) < radius * 0.16;
+      if (depth < 0.55 && !glint) return;
+      let intensity = base.alpha;
+      if (depth < 1.1) intensity = 0.4 + 0.5 * base.noise;
+      if (depth < 0.65 || glint) intensity = 1;
+      ctx.globalAlpha = intensity;
+      ctx.fillText(glint ? "█" : base.glyph, x, y);
+    };
+
+    if (eyelid < 1) {
+      ctx.font = font;
+      ctx.fillStyle = ink;
+      for (let row = -14; row <= 14; row++) {
+        for (let col = -39; col <= 39; col++) paint(row, col);
       }
+    } else {
+      const layer = eyeLayer(cx, cy, cell, font);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(layer.sheet, layer.x0, layer.y0, layer.w, layer.h);
+      // Swap the cached cells around the pupil for the iris. The clip is wider than
+      // the iris so whole glyphs are replaced, and every cell reaching into it is redrawn.
+      const reach = radius * 1.1 + cell * 3;
+      const span = reach + cell * 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, reach, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.clearRect(px - reach, py - reach, reach * 2, reach * 2);
+      ctx.font = font;
+      ctx.fillStyle = ink;
+      const rowFrom = Math.max(-14, Math.floor((py - span - cy) / rowHeight));
+      const rowTo = Math.min(14, Math.ceil((py + span - cy) / rowHeight));
+      const colFrom = Math.max(-39, Math.floor((px - span - cx) / cell));
+      const colTo = Math.min(39, Math.ceil((px + span - cx) / cell));
+      for (let row = rowFrom; row <= rowTo; row++) {
+        for (let col = colFrom; col <= colTo; col++) {
+          if (Math.hypot(col * cell + cx - px, row * rowHeight + cy - py) <= span) paint(row, col);
+        }
+      }
+      ctx.restore();
     }
     box(px - radius, py - radius * eyelid, radius * 2, radius * 2 * eyelid, 0.52);
     const anchor = [cx + width * 0.33, cy - width * 0.13];
@@ -253,16 +326,35 @@ function createTracking(root, pressEditorKey) {
     draw();
     let wait = deleting ? 80 : 185;
     if (length >= text.length) {
+      if (rounds >= 1 && phrase === 0) return rest();
       deleting = true;
       wait = 2600;
     } else if (length === 0) {
       deleting = false;
       phrase = (phrase + 1) % messages.length;
+      if (phrase === 0) rounds++;
       wait = 550;
     }
     // The caret stays solid while typing and blinks while it waits.
     caret.classList.toggle("busy", wait < 1000);
     timer = setTimeout(tick, wait);
+  }
+
+  // Stop typing until the visitor does something; the caret keeps blinking.
+  function rest() {
+    resting = true;
+    deleting = true;
+    highlight("");
+    caret.classList.remove("busy");
+    draw();
+  }
+
+  function wake(delay = 1200) {
+    if (!resting) return;
+    resting = false;
+    rounds = 0;
+    clearTimeout(timer);
+    if (!paused && visible && typing && !document.hidden) timer = setTimeout(tick, delay);
   }
 
   function blink() {
@@ -283,6 +375,8 @@ function createTracking(root, pressEditorKey) {
   function react(key) {
     clearTimeout(releaseTimer);
     clearTimeout(timer);
+    resting = false;
+    rounds = 0;
     pointer = null;
     highlight(key);
     if (!paused) draw();
@@ -364,6 +458,8 @@ function createTracking(root, pressEditorKey) {
     clearTimeout(blinkTimer);
     cancelAnimationFrame(blinkFrame);
     eyelid = 1;
+    resting = false;
+    rounds = 0;
     if (!paused && visible && typing && !document.hidden) {
       timer = replay ? setTimeout(replayStep, 40) : setTimeout(tick, 1600);
       blinkTimer = setTimeout(blink, 3700);
@@ -380,6 +476,7 @@ function createTracking(root, pressEditorKey) {
   root.addEventListener("pointermove", (event) => {
     if (paused || event.pointerType !== "mouse" || !visible || !origin) return;
     pointer = { x: event.pageX, y: event.pageY };
+    wake();
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(draw);
   });
@@ -398,6 +495,7 @@ function createTracking(root, pressEditorKey) {
   root.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "touch" && !paused) {
       pointer = { x: event.pageX, y: event.pageY };
+      wake();
       draw();
     }
   });

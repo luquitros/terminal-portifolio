@@ -18,7 +18,6 @@ window.PORTFOLIO = {
       pt: "assets/cv/lucas-bandeira-de-freitas-cv-pt.pdf",
       en: "assets/cv/lucas-bandeira-de-freitas-cv-en.pdf",
     },
-    careerStart: "2019-06-01",
     bio: {
       pt: [
         "Trabalho com suporte e infraestrutura de TI no Armazém Cruzeiro do Sul, em Imperatriz (MA). No dia a dia atendo usuários em N1/N2, administro máquinas virtuais, acompanho o ERP WinThor na TOTVS Cloud e monitoro a rede com UniFi e pfSense.",
@@ -38,6 +37,8 @@ window.PORTFOLIO = {
       company: "Armazém Cruzeiro do Sul",
       mode: { pt: "Presencial", en: "on-site" },
       period: { pt: "Nov 2025 – Atual", en: "Nov 2025 – Present" },
+      // Início do cargo atual (ano-mês): base do tempo "em TI" no neofetch e no uptime
+      start: "2025-11",
       current: true,
       bullets: {
         pt: [

@@ -258,7 +258,7 @@
       traceTitle: "traceroute para cloud-infra, 30 saltos no máximo",
       here: "você está aqui",
       nextHop: "próximo salto: Cloud & Infraestrutura de TI",
-      career: (y, m) => `${plural(y, "ano", "anos")} e ${plural(m, "mês", "meses")} de carreira`,
+      career: (y, m) => `${[y ? plural(y, "ano", "anos") : "", m || !y ? plural(m, "mês", "meses") : ""].filter(Boolean).join(" e ")} em TI`,
       since: (d) => `desde ${d}`,
       side: {
         focus: "foco",
@@ -370,7 +370,7 @@
       traceTitle: "traceroute to cloud-infra, 30 hops max",
       here: "you are here",
       nextHop: "next hop: Cloud & IT Infrastructure",
-      career: (y, m) => `${plural(y, "year", "years")}, ${plural(m, "month", "months")} of career`,
+      career: (y, m) => `${[y ? plural(y, "year", "years") : "", m || !y ? plural(m, "month", "months") : ""].filter(Boolean).join(", ")} in IT`,
       since: (d) => `since ${d}`,
       side: {
         focus: "focus",
@@ -849,8 +849,9 @@
     ];
   }
 
+  // Tempo no cargo atual de TI, contado a partir de experience[].start.
   function careerSpan() {
-    const [y0, m0] = P.careerStart.split("-").map(Number);
+    const [y0, m0] = currentJob().start.split("-").map(Number);
     const now = new Date();
     const months = (now.getFullYear() - y0) * 12 + (now.getMonth() + 1 - m0);
     return T("career", Math.floor(months / 12), months % 12);
@@ -860,7 +861,6 @@
     const job = currentJob();
     const edu = C.education[0];
     const packages = C.skills.reduce((sum, g) => sum + L(g.items).length, 0);
-    const first = C.experience[C.experience.length - 1];
     const title = `guest@${P.host}`;
     const info = h(
       "div",
@@ -871,7 +871,7 @@
         [
           ["os", L(P.role)],
           ["host", L(P.location)],
-          ["uptime", `${careerSpan()} (${T("since", L(first.period).split(" – ")[0])})`],
+          ["uptime", `${careerSpan()} (${T("since", L(job.period).split(" – ")[0])})`],
           ["shell", `${L(job.title)} @ ${job.company}`],
           edu ? ["kernel", `${L(edu.title)} @ ${edu.school} (${edu.period})`] : null,
           ["packages", `${packages} (skills)`],
@@ -1909,6 +1909,38 @@
   let suggestion = "";
   $("#github").href = P.github;
 
+  const HOME_STACK = {
+    network: ["UniFi", "pfSense", "SNMP"],
+    cloud: ["AWS", "TOTVS Cloud"],
+    metrics: ["Prometheus", "Grafana"],
+    tools: ["Linux", "Docker", "Python"],
+  };
+
+  // Leitores de tela recebem um resumo semântico do arquivo; no código, só os links
+  // continuam expostos, sem a pontuação da sintaxe.
+  function writeSummary(heading, ...blocks) {
+    $("#code-summary").replaceChildren(h("h2", null, heading), ...blocks.filter(Boolean));
+  }
+
+  function hideSyntax(code) {
+    for (const row of code.querySelectorAll(".code-line")) {
+      if (!row.querySelector("a")) {
+        row.setAttribute("aria-hidden", "true");
+        continue;
+      }
+      for (const node of [...row.childNodes]) {
+        if (node.nodeName === "A" || (node.nodeType === 1 && node.querySelector("a"))) continue;
+        if (node.nodeType === 1) {
+          node.setAttribute("aria-hidden", "true");
+        } else if (node.textContent.trim()) {
+          const wrap = h("span", { "aria-hidden": "true" });
+          node.replaceWith(wrap);
+          wrap.append(node);
+        }
+      }
+    }
+  }
+
   function renderSource() {
     const job = currentJob();
     const code = $("#code");
@@ -1971,6 +2003,17 @@
       }
       projectRows = [];
       code.append(inspector);
+      writeSummary(
+        name,
+        project.context ? h("p", null, L(project.context)) : null,
+        h("p", null, "Stack: " + stack.join(", ") + "."),
+        h("ul", null, L(project.bullets).map((note) => h("li", null, note))),
+        // O destaque só entra se ainda não estiver nas notas, para não ser lido duas vezes.
+        project.highlight && !L(project.bullets).some((note) => note.toLowerCase().includes(L(project.highlight).toLowerCase()))
+          ? h("p", null, L(project.highlight))
+          : null,
+      );
+      hideSyntax(code);
       cascade(code);
       tracking.setSource(state.lang, [
         text("↑↓ outros projetos", "↑↓ more projects"),
@@ -1993,10 +2036,7 @@
     line();
     section("skills");
     line("lucas.stack = {");
-    line("  network = { ", literal("UniFi"), ", ", literal("pfSense"), ", ", literal("SNMP"), " },");
-    line("  cloud   = { ", literal("AWS"), ", ", literal("TOTVS Cloud"), " },");
-    line("  metrics = { ", literal("Prometheus"), ", ", literal("Grafana"), " },");
-    line("  tools   = { ", literal("Linux"), ", ", literal("Docker"), ", ", literal("Python"), " },");
+    Object.entries(HOME_STACK).forEach(([group, items]) => line("  " + group.padEnd(7) + " = { ", list(items), " },"));
     line("}");
     line();
     section("projects");
@@ -2011,7 +2051,7 @@
       const row = code.lastElementChild;
       row.classList.add("project-line");
       const link = row.querySelector("a");
-      link.setAttribute("aria-label", L(project.name));
+      link.setAttribute("aria-label", `${project.slug}: ${L(project.name)}`);
       row.addEventListener("pointerenter", (event) => {
         if (event.pointerType === "mouse" && !tracking.replaying) previewProject(i);
       });
@@ -2037,6 +2077,14 @@
     line();
     const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
     line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
+    writeSummary(
+      P.name,
+      h("p", null, L(P.role) + ", " + L(P.location) + "."),
+      h("p", null, `${L(job.title)}, ${job.company}, ${T("since", L(job.period).split(" – ")[0])}.`),
+      h("p", null, "Stack: " + Object.values(HOME_STACK).flat().join(", ") + "."),
+      h("p", null, L({ pt: `${C.projects.length} projetos, listados abaixo.`, en: `${C.projects.length} projects, listed below.` })),
+    );
+    hideSyntax(code);
     cascade(code);
     tracking.setSource(state.lang, [
       L({ pt: "Entre em contato", en: "Get in touch" }),
@@ -2157,6 +2205,7 @@
 
   function renderPortfolio() {
     updateEditorTheme();
+    $(".editor-header h1 .sr-only").textContent = `${P.name}, ${L(P.role)}`;
     $("#change-language").textContent = otherLang();
     $("#change-language").setAttribute("aria-label", T("langToggle"));
     exInput.setAttribute("aria-label", T("input"));

@@ -19,6 +19,10 @@ No repositório: **Settings → Pages → Build and deployment → Deploy from a
 
 Todo o texto fica em `js/content.js`, em português e inglês (`{ pt: "...", en: "..." }`): perfil, experiência, skills, projetos, formação, certificações, idiomas e as mensagens do boot.
 
+O tempo "em TI" mostrado no `neofetch` e no `uptime` é contado a partir do campo `start` (ano-mês) do cargo atual em `experience`. Ao trocar de emprego, atualize esse campo.
+
+A imagem de prévia dos links (LinkedIn, WhatsApp etc.) é `assets/og-image.png` (1200×630). As tags `og:url`, `og:image` e `canonical` em `index.html` apontam para `https://luquitros.github.io/terminal-portifolio/`; se o endereço mudar, atualize as três.
+
 O currículo principal é o em português (`assets/cv/lucas-bandeira-de-freitas-cv-pt.pdf`); a versão em inglês fica em `assets/cv/lucas-bandeira-de-freitas-cv-en.pdf`. Para atualizar, substitua o arquivo mantendo o nome.
 
 ## Comandos
@@ -58,4 +62,5 @@ js/content.js       conteúdo do CV em PT/EN
 js/terminal.js      motor do terminal: comandos, arquivos virtuais, histórico
 assets/cv/          currículo em PDF (pt principal, en alternativo)
 assets/fonts/       IBM Plex Mono (licença SIL OFL 1.1 em OFL.txt)
+assets/og-image.png prévia dos links compartilhados (1200×630)
 ```
