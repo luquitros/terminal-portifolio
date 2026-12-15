@@ -160,7 +160,8 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
 #portfolio .eye-space { display: block; cursor: pointer; }
 .unwritten { opacity: 0.12; }
 .project-line { cursor: pointer; }
-.project-line.selected { background: var(--strip); }
+.project-line { background: linear-gradient(var(--strip), var(--strip)) no-repeat 0 0 / 0 100%; }
+.project-line.selected { background-size: 100% 100%; }
 .project-line.selected::before { color: var(--mint); }
 #portfolio .project-line.selected a { color: var(--surface); background: var(--mint); }
 

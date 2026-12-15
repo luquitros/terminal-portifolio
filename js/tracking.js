@@ -260,6 +260,8 @@ function createTracking(root, pressEditorKey) {
       phrase = (phrase + 1) % messages.length;
       wait = 550;
     }
+    // The caret stays solid while typing and blinks while it waits.
+    caret.classList.toggle("busy", wait < 1000);
     timer = setTimeout(tick, wait);
   }
 
@@ -354,6 +356,8 @@ function createTracking(root, pressEditorKey) {
   }
 
   function updateMotion() {
+    document.documentElement.dataset.motion = paused ? "off" : "on";
+    caret?.classList.remove("busy");
     motion.textContent = language === "pt" ? (paused ? "animar" : "pausar") : (paused ? "play" : "pause");
     replayButton.textContent = language === "pt" ? (replay ? "pular" : "redigitar") : (replay ? "skip" : "replay");
     clearTimeout(timer);
