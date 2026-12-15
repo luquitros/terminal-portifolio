@@ -46,6 +46,8 @@ Os comandos funcionam nos dois idiomas, com ou sem acento. Também há alguns ea
 
 Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact`... O idioma é detectado pelo navegador e pode ser forçado com `?lang=en` ou `?lang=pt`.
 
+Na página inicial, cada projeto abre como um arquivo `.lua` no próprio editor, em `#editor/<slug>` (por exemplo `#editor/iot-messaging`). Lá, `↑` `↓` (ou `←` `→`) trocam de projeto e `Esc` ou `:q` voltam para `portfolio.lua`; `:e 3` abre um projeto pelo número ou nome.
+
 ## Estrutura
 
 ```

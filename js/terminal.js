@@ -1903,6 +1903,9 @@
   const browse = $("#browse");
   let projectIndex = -1;
   let projectRows = [];
+  // Arquivo aberto no editor: -1 é portfolio.lua; 0..n é projects/<slug>.lua.
+  let fileIndex = -1;
+  const fileHref = (i) => "#editor/" + C.projects[(i + C.projects.length) % C.projects.length].slug;
   let suggestion = "";
   $("#github").href = P.github;
 
@@ -1919,6 +1922,62 @@
     const route = (id) => "#" + nameOf(byId[id]);
     const action = (label, href) => h("a", { href }, label);
     const section = (id) => line(span("comment", "-- ── "), action(n(id), route(id)), span("comment", " ──"));
+    const typingLine = () => line(span("comment", "-- "), h("span", { id: "typing" }), h("span", { id: "caret", "aria-hidden": "true" }));
+    const list = (values) => values.flatMap((value, i) => (i ? [", ", literal(value)] : [literal(value)]));
+
+    showFile(fileIndex);
+    if (fileIndex >= 0) {
+      const project = C.projects[fileIndex];
+      const name = L(project.name);
+      const stack = L(project.stack).split(", ");
+      const total = C.projects.length;
+      const neighbour = (step) => C.projects[(fileIndex + step + total) % total].slug;
+      const text = (pt, en) => L({ pt, en });
+      comment(name);
+      if (project.context) comment(L(project.context));
+      comment(stack.join(" · "));
+      line();
+      line(keyword("local "), "project = {");
+      line("  ", span("field", "id".padEnd(7)), " = ", span("number", String(fileIndex + 1)), ",");
+      line("  ", span("field", "name".padEnd(7)), " = ", literal(name), ",");
+      line("  ", span("field", "stack".padEnd(7)), " = { ", list(stack), " },");
+      if (project.link) {
+        line("  ", span("field", "repo".padEnd(7)), " = ", h("a", { href: project.link, target: "_blank", rel: "noopener noreferrer" }, `"${project.link.replace("https://", "")}"`), ",");
+      }
+      line("}");
+      line();
+      line(span("comment", "-- ── " + text("notas", "notes") + " ──"));
+      line("project.notes = {");
+      L(project.bullets).forEach((note) => {
+        line("  ", literal(note), ",");
+        code.lastElementChild.classList.add("hang");
+      });
+      line("}");
+      if (project.highlight) {
+        line();
+        line(span("comment", "-- "), span("number", "★ "), span("comment", L(project.highlight)));
+      }
+      line();
+      typingLine();
+      line(keyword("return "), "project");
+      line();
+      line(span("comment", "-- ← "), action(neighbour(-1), fileHref(fileIndex - 1)), span("comment", "  /  "),
+        action(neighbour(1), fileHref(fileIndex + 1)), span("comment", " →"));
+      line(span("comment", "-- "), action(":q portfolio.lua", "#home"), span("comment", "  /  "),
+        action(">_ " + n("projects") + " " + (fileIndex + 1), route("projects") + "/" + (fileIndex + 1)));
+      // Como no vim, "~" marca o fim do arquivo e mantém a tela do mesmo tamanho.
+      while (code.children.length < 32 + C.projects.length) {
+        code.append(h("div", { class: "code-line eof", "aria-hidden": "true" }));
+      }
+      projectRows = [];
+      code.append(inspector);
+      cascade(code);
+      tracking.setSource(state.lang, [
+        text("↑↓ outros projetos", "↑↓ more projects"),
+        text("esc volta para o portfólio", "esc back to the portfolio"),
+      ]);
+      return;
+    }
 
     comment(P.name);
     comment(L(P.role) + "  /  " + L(P.location));
@@ -1946,7 +2005,7 @@
       const stack = L(project.stack).split(", ").slice(0, 4).join(", ");
       const padding = " ".repeat(Math.max(1, 26 - project.slug.length));
       line("  [", span("number", String(i + 1)), "] = ",
-        action(`"${project.slug}"`, route("projects") + "/" + (i + 1)), ",",
+        action(`"${project.slug}"`, fileHref(i)), ",",
         span("stack-note", padding + "-- " + stack),
       );
       const row = code.lastElementChild;
@@ -1969,7 +2028,7 @@
     code.append(inspector);
     line("}");
     line();
-    line(span("comment", "-- "), h("span", { id: "typing" }), h("span", { id: "caret", "aria-hidden": "true" }));
+    typingLine();
     line(keyword("function "), span("field", "lucas.connect"), "()");
     line("  ", keyword("return "), action('"linkedin"', P.linkedin), ", ", h("a", { href: cvUrl(), download: CV_NAMES[state.lang] }, `"${n("resume")}.pdf"`));
     line(keyword("end"));
@@ -1978,17 +2037,48 @@
     line();
     const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
     line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
-    if (!still()) {
-      code.classList.add("opening");
-      code.querySelectorAll(".code-line").forEach((row, i) => row.style.setProperty("--d", `${i * 16}ms`));
-      clearTimeout(renderSource.timer);
-      renderSource.timer = setTimeout(() => code.classList.remove("opening"), code.children.length * 16 + 500);
-    }
+    cascade(code);
     tracking.setSource(state.lang, [
       L({ pt: "Entre em contato", en: "Get in touch" }),
       P.email,
       P.linkedin.replace("https://www.", ""),
     ]);
+  }
+
+  // O arquivo "abre" linha por linha.
+  function cascade(code) {
+    if (still()) return;
+    code.classList.add("opening");
+    code.querySelectorAll(".code-line").forEach((row, i) => row.style.setProperty("--d", `${i * 16}ms`));
+    clearTimeout(cascade.timer);
+    cascade.timer = setTimeout(() => code.classList.remove("opening"), code.children.length * 16 + 500);
+  }
+
+  // Cabeçalho, barra do vim e botões mudam conforme o arquivo aberto.
+  function showFile(index) {
+    const file = index >= 0 ? "projects/" + C.projects[index].slug + ".lua" : "portfolio.lua";
+    $("#file-title").textContent = "-- ── lucas/" + file + " ──";
+    $("#file-path").textContent = "~/lucas/" + file;
+    $(".source").setAttribute("aria-label", file);
+    $("#file-nav").hidden = index < 0;
+    browse.hidden = index >= 0;
+    $("#file-index").textContent = index >= 0 ? (index + 1) + "/" + C.projects.length : "";
+  }
+
+  function openFile(index) {
+    location.hash = index < 0 ? "#home" : fileHref(index);
+  }
+
+  function fileFromHash() {
+    const match = location.hash.match(/^#editor\/(.+)$/);
+    if (!match) return -1;
+    let slug = match[1];
+    try {
+      slug = decodeURIComponent(slug);
+    } catch {
+      /* mantém como veio */
+    }
+    return findProject(slug);
   }
 
   function closePreview() {
@@ -2037,6 +2127,9 @@
   $("#previous-project").addEventListener("click", () => previewProject(projectIndex - 1));
   $("#next-project").addEventListener("click", () => previewProject(projectIndex + 1));
   $("#close-project").addEventListener("click", closePreview);
+  $("#previous-file").addEventListener("click", () => openFile(fileIndex - 1));
+  $("#next-file").addEventListener("click", () => openFile(fileIndex + 1));
+  $("#close-file").addEventListener("click", () => openFile(-1));
   $("#replay").addEventListener("click", () => {
     closePreview();
     $("#code").classList.remove("opening");
@@ -2068,6 +2161,9 @@
     $("#change-language").setAttribute("aria-label", T("langToggle"));
     exInput.setAttribute("aria-label", T("input"));
     browse.textContent = "↑↓ " + n("projects");
+    $("#close-file").textContent = L({ pt: "esc voltar", en: "esc back" });
+    $("#previous-file").setAttribute("aria-label", T("prev"));
+    $("#next-file").setAttribute("aria-label", T("nextProject"));
     $("#previous-project").setAttribute("aria-label", T("prev"));
     $("#next-project").setAttribute("aria-label", T("nextProject"));
     $("#close-project").setAttribute("aria-label", L({ pt: "Fechar", en: "Close" }));
@@ -2118,7 +2214,12 @@
     fillCommand("");
     const [name, color] = command.toLowerCase().split(/\s+/);
     const changeColor = ["theme", "tema", "colorscheme"].includes(name);
-    if (!command || (changeColor && (!color || editorThemes.includes(color)))) {
+    const target = ["e", "edit"].includes(name) && color ? findProject(color) : -1;
+    if (fileIndex >= 0 && ["q", "q!", "quit", "wq", "x"].includes(name)) {
+      openFile(-1);
+    } else if (target >= 0) {
+      openFile(target);
+    } else if (!command || (changeColor && (!color || editorThemes.includes(color)))) {
       cycleTheme(color);
     } else {
       pendingCommand = command;
@@ -2128,7 +2229,10 @@
 
   function pressEditorKey(key) {
     tracking.stopReplay();
-    if (key === "Escape") {
+    if (fileIndex >= 0 && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
+      openFile(fileIndex + (key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1));
+    } else if (key === "Escape") {
+      if (fileIndex >= 0 && !exInput.value) openFile(-1);
       closePreview();
       fillCommand("");
       exInput.blur();
@@ -2159,7 +2263,11 @@
     if (key === "Tab" && suggestion && !event.shiftKey && event.target === exInput) {
       event.preventDefault();
       pressEditorKey(key);
-    } else if (key === "Escape" || (["ArrowUp", "ArrowDown"].includes(key) && !exInput.value)) {
+    } else if (
+      key === "Escape" ||
+      (["ArrowUp", "ArrowDown"].includes(key) && !exInput.value) ||
+      (["ArrowLeft", "ArrowRight"].includes(key) && fileIndex >= 0 && !exInput.value)
+    ) {
       event.preventDefault();
       pressEditorKey(key);
       if (projectIndex >= 0) projectRows[projectIndex].querySelector("a").focus({ preventScroll: true });
@@ -2182,8 +2290,13 @@
     terminal.hidden = !showTerminal;
     tracking.setVisible(!showTerminal);
     if (!showTerminal) {
-      if (returningHome) renderPortfolio();
-      if (location.hash === "#home") window.scrollTo(0, 0);
+      const file = fileFromHash();
+      const from = fileIndex;
+      fileIndex = file;
+      if (returningHome || file !== from) renderPortfolio();
+      if (location.hash === "#home" || file !== from) window.scrollTo(0, 0);
+      // Ao sair de um projeto, a linha dele fica selecionada na lista.
+      if (!returningHome && file < 0 && from >= 0) previewProject(from, true);
       return;
     }
 
