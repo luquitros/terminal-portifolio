@@ -51,12 +51,25 @@
     document.startViewTransition(update);
   }
 
+  // carbon e paper são a dupla principal (escuro/claro) dos dois modos; os
+  // outros continuam acessíveis por "tema X" no terminal e ":colorscheme X".
   const THEMES = {
+    carbon: "#0c0c0c",
+    paper: "#eef1ee",
     petrol: "#0b1d23",
     graphite: "#0d1117",
     phosphor: "#061208",
-    paper: "#eef1ee",
   };
+  const CYCLE = ["carbon", "paper"];
+  const nextTheme = (t) => CYCLE[(CYCLE.indexOf(t) + 1) % CYCLE.length];
+
+  // Uma só paleta para o terminal e a página inicial. Sem escolha salva,
+  // segue a preferência clara/escura do sistema.
+  function initialTheme() {
+    const saved = store.get("palette") || store.get("editorTheme");
+    if (THEMES[saved]) return saved;
+    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "paper" : "carbon";
+  }
   const LANGS = ["pt", "en"];
 
   function detectLang() {
@@ -71,7 +84,7 @@
   const savedHistory = store.get("history", []);
   const state = {
     lang: detectLang(),
-    theme: THEMES[store.get("theme")] ? store.get("theme") : "petrol",
+    theme: initialTheme(),
     cwd: [],
     history: Array.isArray(savedHistory) ? savedHistory.slice(-100) : [],
     hIdx: null,
@@ -258,7 +271,7 @@
       traceTitle: "traceroute para cloud-infra, 30 saltos no máximo",
       here: "você está aqui",
       nextHop: "próximo salto: Cloud & Infraestrutura de TI",
-      career: (y, m) => `${plural(y, "ano", "anos")} e ${plural(m, "mês", "meses")} de carreira`,
+      career: (y, m) => `${[y ? plural(y, "ano", "anos") : "", m || !y ? plural(m, "mês", "meses") : ""].filter(Boolean).join(" e ")} em TI`,
       since: (d) => `desde ${d}`,
       side: {
         focus: "foco",
@@ -370,7 +383,7 @@
       traceTitle: "traceroute to cloud-infra, 30 hops max",
       here: "you are here",
       nextHop: "next hop: Cloud & IT Infrastructure",
-      career: (y, m) => `${plural(y, "year", "years")}, ${plural(m, "month", "months")} of career`,
+      career: (y, m) => `${[y ? plural(y, "year", "years") : "", m || !y ? plural(m, "month", "months") : ""].filter(Boolean).join(", ")} in IT`,
       since: (d) => `since ${d}`,
       side: {
         focus: "focus",
@@ -402,13 +415,14 @@
   /* Arte ASCII                                                          */
   /* ------------------------------------------------------------------ */
 
-  const BANNER = [
-    "██╗     ██╗   ██╗ ██████╗ █████╗ ███████╗",
-    "██║     ██║   ██║██╔════╝██╔══██╗██╔════╝",
-    "██║     ██║   ██║██║     ███████║███████╗",
-    "██║     ██║   ██║██║     ██╔══██║╚════██║",
-    "███████╗╚██████╔╝╚██████╗██║  ██║███████║",
-    "╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚══════╝",
+  // Monograma "LF", o mesmo da página inicial, em retângulos (x, y, largura,
+  // altura em % da caixa).
+  const MONOGRAM = [
+    [0, 0, 22, 100],
+    [22, 78, 28, 22],
+    [50, 0, 20, 100],
+    [70, 0, 30, 20],
+    [70, 40, 25, 20],
   ];
 
   const RACK = [
@@ -445,42 +459,28 @@
     });
   }
 
-  // Desenha o "█" do banner como retângulos SVG: sem emendas entre blocos,
-  // com a sombra do estilo ANSI Shadow como uma camada deslocada.
+  // Desenha o monograma como SVG, com a sombra em bloco como uma camada
+  // deslocada; cada barra sobe em sequência, da esquerda para a direita.
   function bannerNode() {
     const NS = "http://www.w3.org/2000/svg";
-    const W = 6;
-    const H = 12;
-    const runs = [];
-    BANNER.forEach((row, r) => {
-      for (let c = 0; c < row.length; ) {
-        if (row[c] !== "█") {
-          c++;
-          continue;
-        }
-        const start = c;
-        while (row[c] === "█") c++;
-        runs.push([start, r, c - start]);
-      }
-    });
-    const cols = Math.max(...runs.map(([c, , len]) => c + len));
-    const rows = Math.max(...runs.map(([, r]) => r)) + 1;
+    const W = 66;
+    const H = 60;
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "banner");
-    svg.setAttribute("viewBox", `0 0 ${cols * W + 3} ${rows * H + 4}`);
+    svg.setAttribute("viewBox", `0 0 ${W + 5} ${H + 5}`);
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", P.name);
     svg.setAttribute("shape-rendering", "crispEdges");
-    for (const [cls, dx, dy] of [["shade", 3, 4], ["fill", 0, 0]]) {
+    for (const [cls, d] of [["shade", 5], ["fill", 0]]) {
       const g = document.createElementNS(NS, "g");
       g.setAttribute("class", cls);
-      for (const [c, r, len] of runs) {
+      for (const [x, y, w, hgt] of MONOGRAM) {
         const rect = document.createElementNS(NS, "rect");
-        rect.setAttribute("x", c * W + dx);
-        rect.setAttribute("y", r * H + dy);
-        rect.setAttribute("width", len * W);
-        rect.setAttribute("height", H);
-        if (cls === "fill") rect.style.setProperty("--d", `${Math.round((c / cols) * 520 + r * 18)}ms`);
+        rect.setAttribute("x", (x * W) / 100 + d);
+        rect.setAttribute("y", (y * H) / 100 + d);
+        rect.setAttribute("width", (w * W) / 100);
+        rect.setAttribute("height", (hgt * H) / 100);
+        if (cls === "fill") rect.style.setProperty("--d", `${Math.round(x * 5 + y * 2)}ms`);
         g.append(rect);
       }
       svg.append(g);
@@ -849,8 +849,9 @@
     ];
   }
 
+  // Tempo no cargo atual de TI, contado a partir de experience[].start.
   function careerSpan() {
-    const [y0, m0] = P.careerStart.split("-").map(Number);
+    const [y0, m0] = currentJob().start.split("-").map(Number);
     const now = new Date();
     const months = (now.getFullYear() - y0) * 12 + (now.getMonth() + 1 - m0);
     return T("career", Math.floor(months / 12), months % 12);
@@ -860,7 +861,6 @@
     const job = currentJob();
     const edu = C.education[0];
     const packages = C.skills.reduce((sum, g) => sum + L(g.items).length, 0);
-    const first = C.experience[C.experience.length - 1];
     const title = `guest@${P.host}`;
     const info = h(
       "div",
@@ -871,7 +871,7 @@
         [
           ["os", L(P.role)],
           ["host", L(P.location)],
-          ["uptime", `${careerSpan()} (${T("since", L(first.period).split(" – ")[0])})`],
+          ["uptime", `${careerSpan()} (${T("since", L(job.period).split(" – ")[0])})`],
           ["shell", `${L(job.title)} @ ${job.company}`],
           edu ? ["kernel", `${L(edu.title)} @ ${edu.school} (${edu.period})`] : null,
           ["packages", `${packages} (skills)`],
@@ -1656,16 +1656,20 @@
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
-  function setTheme(t) {
+  // Aplica o tema aos dois modos. Só guarda a escolha quando ela muda, para
+  // que quem nunca escolheu continue seguindo o sistema.
+  function setTheme(t, from = terminal.hidden ? null : themeBtn) {
     const changed = state.theme !== t;
     state.theme = t;
-    store.set("theme", t);
+    if (changed) store.set("palette", t);
     const apply = () => {
       document.documentElement.dataset.theme = t;
       if (metaTheme) metaTheme.setAttribute("content", THEMES[t]);
       if (themeBtn) renderStatus();
+      updateEditorTheme();
+      tracking.refresh();
     };
-    if (changed && !terminal.hidden) morph(apply, themeBtn);
+    if (changed && from) morph(apply, from);
     else apply();
   }
 
@@ -1802,10 +1806,7 @@
   });
 
   langBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.lang)} ${state.lang === "pt" ? "en" : "pt"}`));
-  themeBtn.addEventListener("click", () => {
-    const names = Object.keys(THEMES);
-    runFromUI(`${nameOf(byId.theme)} ${names[(names.indexOf(state.theme) + 1) % names.length]}`);
-  });
+  themeBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.theme)} ${nextTheme(state.theme)}`));
 
   function commandFromHash() {
     const raw = location.hash.replace(/^#/, "");
@@ -1894,9 +1895,6 @@
   const portfolio = $("#portfolio");
   const terminal = $(".tmux");
   const exInput = $("#ex-input");
-  const editorThemes = ["carbon", ...Object.keys(THEMES)];
-  const savedColor = store.get("editorTheme");
-  let editorTheme = editorThemes.includes(savedColor) ? savedColor : "carbon";
   let pendingCommand = "";
   const tracking = createTracking(portfolio, pressEditorKey);
   const inspector = $("#inspector");
@@ -1908,6 +1906,38 @@
   const fileHref = (i) => "#editor/" + C.projects[(i + C.projects.length) % C.projects.length].slug;
   let suggestion = "";
   $("#github").href = P.github;
+
+  const HOME_STACK = {
+    network: ["UniFi", "pfSense", "SNMP"],
+    cloud: ["AWS", "TOTVS Cloud"],
+    metrics: ["Prometheus", "Grafana"],
+    tools: ["Linux", "Docker", "Python"],
+  };
+
+  // Leitores de tela recebem um resumo semântico do arquivo; no código, só os links
+  // continuam expostos, sem a pontuação da sintaxe.
+  function writeSummary(heading, ...blocks) {
+    $("#code-summary").replaceChildren(h("h2", null, heading), ...blocks.filter(Boolean));
+  }
+
+  function hideSyntax(code) {
+    for (const row of code.querySelectorAll(".code-line")) {
+      if (!row.querySelector("a")) {
+        row.setAttribute("aria-hidden", "true");
+        continue;
+      }
+      for (const node of [...row.childNodes]) {
+        if (node.nodeName === "A" || (node.nodeType === 1 && node.querySelector("a"))) continue;
+        if (node.nodeType === 1) {
+          node.setAttribute("aria-hidden", "true");
+        } else if (node.textContent.trim()) {
+          const wrap = h("span", { "aria-hidden": "true" });
+          node.replaceWith(wrap);
+          wrap.append(node);
+        }
+      }
+    }
+  }
 
   function renderSource() {
     const job = currentJob();
@@ -1971,6 +2001,17 @@
       }
       projectRows = [];
       code.append(inspector);
+      writeSummary(
+        name,
+        project.context ? h("p", null, L(project.context)) : null,
+        h("p", null, "Stack: " + stack.join(", ") + "."),
+        h("ul", null, L(project.bullets).map((note) => h("li", null, note))),
+        // O destaque só entra se ainda não estiver nas notas, para não ser lido duas vezes.
+        project.highlight && !L(project.bullets).some((note) => note.toLowerCase().includes(L(project.highlight).toLowerCase()))
+          ? h("p", null, L(project.highlight))
+          : null,
+      );
+      hideSyntax(code);
       cascade(code);
       tracking.setSource(state.lang, [
         text("↑↓ outros projetos", "↑↓ more projects"),
@@ -1993,10 +2034,7 @@
     line();
     section("skills");
     line("lucas.stack = {");
-    line("  network = { ", literal("UniFi"), ", ", literal("pfSense"), ", ", literal("SNMP"), " },");
-    line("  cloud   = { ", literal("AWS"), ", ", literal("TOTVS Cloud"), " },");
-    line("  metrics = { ", literal("Prometheus"), ", ", literal("Grafana"), " },");
-    line("  tools   = { ", literal("Linux"), ", ", literal("Docker"), ", ", literal("Python"), " },");
+    Object.entries(HOME_STACK).forEach(([group, items]) => line("  " + group.padEnd(7) + " = { ", list(items), " },"));
     line("}");
     line();
     section("projects");
@@ -2011,7 +2049,7 @@
       const row = code.lastElementChild;
       row.classList.add("project-line");
       const link = row.querySelector("a");
-      link.setAttribute("aria-label", L(project.name));
+      link.setAttribute("aria-label", `${project.slug}: ${L(project.name)}`);
       row.addEventListener("pointerenter", (event) => {
         if (event.pointerType === "mouse" && !tracking.replaying) previewProject(i);
       });
@@ -2037,6 +2075,14 @@
     line();
     const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
     line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
+    writeSummary(
+      P.name,
+      h("p", null, L(P.role) + ", " + L(P.location) + "."),
+      h("p", null, `${L(job.title)}, ${job.company}, ${T("since", L(job.period).split(" – ")[0])}.`),
+      h("p", null, "Stack: " + Object.values(HOME_STACK).flat().join(", ") + "."),
+      h("p", null, L({ pt: `${C.projects.length} projetos, listados abaixo.`, en: `${C.projects.length} projects, listed below.` })),
+    );
+    hideSyntax(code);
     cascade(code);
     tracking.setSource(state.lang, [
       L({ pt: "Entre em contato", en: "Get in touch" }),
@@ -2141,22 +2187,17 @@
   });
 
   function cycleTheme(color, from = $("#execute")) {
-    editorTheme = color || editorThemes[(editorThemes.indexOf(editorTheme) + 1) % editorThemes.length];
-    store.set("editorTheme", editorTheme);
-    morph(() => {
-      updateEditorTheme();
-      tracking.refresh();
-    }, from);
+    setTheme(color || nextTheme(state.theme), from);
   }
 
   function updateEditorTheme() {
-    portfolio.dataset.palette = editorTheme;
-    metaTheme.content = THEMES[editorTheme] || "#0c0c0c";
-    exInput.placeholder = "colorscheme " + editorTheme;
+    portfolio.dataset.palette = state.theme;
+    exInput.placeholder = "colorscheme " + state.theme;
   }
 
   function renderPortfolio() {
     updateEditorTheme();
+    $(".editor-header h1 .sr-only").textContent = `${P.name}, ${L(P.role)}`;
     $("#change-language").textContent = otherLang();
     $("#change-language").setAttribute("aria-label", T("langToggle"));
     exInput.setAttribute("aria-label", T("input"));
@@ -2219,7 +2260,7 @@
       openFile(-1);
     } else if (target >= 0) {
       openFile(target);
-    } else if (!command || (changeColor && (!color || editorThemes.includes(color)))) {
+    } else if (!command || (changeColor && (!color || THEMES[color]))) {
       cycleTheme(color);
     } else {
       pendingCommand = command;
