@@ -22,7 +22,22 @@
 /* Temas                                                               */
 /* ------------------------------------------------------------------ */
 
+/* carbon (padrão) e paper são as mesmas cores da página inicial */
 :root,
+[data-theme="carbon"] {
+  --bg: #0c0c0c;
+  --bg-raised: #171716;
+  --fg: #e1dbb9;
+  --dim: #92886c;
+  --line: #2e2c25;
+  --acc: #dc794c;
+  --ok: #77bc9a;
+  --link: #a9c9b4;
+  --err: #e8705f;
+  --on-acc: #0c0c0c;
+  --glow: none;
+}
+
 [data-theme="petrol"] {
   --bg: #0b1d23;
   --bg-raised: #112a31;
@@ -71,9 +86,9 @@
   --fg: #1c2a2e;
   --dim: #55696d;
   --line: #bccac5;
-  --acc: #9a5800;
-  --ok: #2c7a33;
-  --link: #00667d;
+  --acc: #a3460b;
+  --ok: #2a6a54;
+  --link: #20677a;
   --err: #b3261e;
   --on-acc: #ffffff;
   --glow: none;
@@ -550,9 +565,9 @@ pre {
 
 .banner {
   display: block;
-  width: min(80%, 21rem);
+  width: 4.5rem;
   height: auto;
-  margin: 0 0 2rem;
+  margin: 0 0 1.25rem;
 }
 
 .banner .fill {

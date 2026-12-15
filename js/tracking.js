@@ -113,7 +113,7 @@ function createTracking(root, pressEditorKey) {
 
   function label(text, x, y) {
     ctx.globalAlpha = 0.88;
-    ctx.font = '8px "IBM Plex Mono", monospace';
+    ctx.font = '10px "IBM Plex Mono", monospace';
     ctx.fillStyle = ink;
     ctx.fillText(text, x, y);
   }
@@ -227,8 +227,8 @@ function createTracking(root, pressEditorKey) {
     const top = cy - width * 0.24;
     line([anchor, [right - 3, top]], 0.42);
     label("['eye']:u", right, top + 2);
-    label((px / origin.width).toFixed(6), right, top + 12);
-    label((py / origin.height).toFixed(6), right, top + 22);
+    label((px / origin.width).toFixed(6), right, top + 15);
+    label((py / origin.height).toFixed(6), right, top + 28);
     return [px, py];
   }
 
@@ -284,8 +284,11 @@ function createTracking(root, pressEditorKey) {
     for (const [x, y] of joints) ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6);
     for (const [x, y] of tips) ctx.fillRect(x - 1.4, y - 1.4, 2.8, 2.8);
     if (origin.width > 610) {
-      const labelX = side < 0 ? left - 105 : left + unit * 3.7 + 6;
-      label("['hand" + (side < 0 ? 0 : 1) + "']:u " + (center / origin.width).toFixed(5), labelX, minY + 6);
+      // Rótulo ao lado da caixa, alinhado à base: fica fora do teclado.
+      const text = "['hand" + (side < 0 ? 0 : 1) + "']:u " + (center / origin.width).toFixed(5);
+      ctx.font = '10px "IBM Plex Mono", monospace';
+      const labelX = side < 0 ? left - ctx.measureText(text).width - 8 : left + unit * 3.7 + 8;
+      label(text, labelX, wrist[1] + 5);
     }
     return tips[1];
   }
@@ -303,8 +306,8 @@ function createTracking(root, pressEditorKey) {
     const right = drawHand(1, key);
     if (eye.x > board.x) {
       const finger = key ? [key.x, key.y] : deleting ? left : right;
-      line([[target.x, target.y], pupil], 0.46, true);
-      line([pupil, finger], 0.41, true);
+      // Só a linha do alvo até o olho, bem fraca: não disputa com o texto.
+      line([[target.x, target.y], pupil], 0.2, true);
       box(finger[0] - 9, finger[1] - 7, 18, 14, 0.55);
     }
   }

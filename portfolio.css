@@ -235,7 +235,16 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
 .code-line:has(#caret)::before,
 .code-line:hover::before, .field { color: var(--ink); }
 .comment, #typing, .stack-note { color: var(--note); }
-.code-line:first-child .comment { color: var(--ink); }
+/* Linha 1 é o título do arquivo (o nome, ou o nome do projeto): maior e em
+   semibold, com o número da linha alinhado à base do texto. */
+.code-line:first-child { padding-bottom: 0.2em; }
+.code-line:first-child .comment {
+  color: var(--ink);
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.code-line:first-child::before { bottom: 0.45em; }
 .keyword { color: var(--mint); }
 .literal { color: var(--string); }
 .number { color: var(--orange); }
@@ -276,13 +285,13 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
 #ex-input:focus::placeholder { opacity: 0.45; }
 #ex-action { color: var(--copy); }
 .key-space {
-  height: max(20vh, 12.3em);
+  height: max(16vh, 10.5em);
   margin-top: 2.8vh;
   display: flex;
   justify-content: center;
 }
 
-#keys { width: fit-content; color: var(--note); align-self: flex-start; }
+#keys { width: fit-content; color: var(--note); align-self: flex-start; font-size: 0.9em; }
 .key-row { display: flex; justify-content: center; }
 #keys .key-row button {
   color: var(--note);
@@ -322,15 +331,18 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   #portfolio { font-size: 13px; --row: 1.25em; }
   .workspace { padding-top: 1vh; }
   .filename { margin-bottom: calc(var(--row) * 0.4); }
-  .editor-header { padding-top: 1.3vh; }
-  .key-space { margin-top: 1.4vh; height: max(18vh, 128px); font-size: 10px; }
+  .editor-header { padding-top: 0.8vh; }
+  .key-space { margin-top: 1.4vh; height: max(15vh, 112px); font-size: 10px; }
+  .code-line:first-child { padding-bottom: 0; }
+  .code-line:first-child .comment { font-size: 1.3em; line-height: 1.1; }
+  .code-line:first-child::before { bottom: 0.25em; }
 }
 
 @media (max-width: 920px) {
   #portfolio { --column: min(94vw, 84ch); --row: 1.35em; font-size: 13px; }
   .workspace, .editor-header, .editor-footer { transform: none; }
   .workspace { padding-top: 0; }
-  .eye-space { position: static; width: 100%; height: 160px; }
+  .eye-space { position: static; width: 100%; height: 112px; }
   #inspector { position: static; width: auto; margin: 1em var(--gutter); }
   #portfolio .inspector-bar button { min-width: 3em; min-height: 3em; }
   .filename { flex-wrap: wrap; gap: 0.5em 2ch; }

@@ -51,12 +51,25 @@
     document.startViewTransition(update);
   }
 
+  // carbon e paper são a dupla principal (escuro/claro) dos dois modos; os
+  // outros continuam acessíveis por "tema X" no terminal e ":colorscheme X".
   const THEMES = {
+    carbon: "#0c0c0c",
+    paper: "#eef1ee",
     petrol: "#0b1d23",
     graphite: "#0d1117",
     phosphor: "#061208",
-    paper: "#eef1ee",
   };
+  const CYCLE = ["carbon", "paper"];
+  const nextTheme = (t) => CYCLE[(CYCLE.indexOf(t) + 1) % CYCLE.length];
+
+  // Uma só paleta para o terminal e a página inicial. Sem escolha salva,
+  // segue a preferência clara/escura do sistema.
+  function initialTheme() {
+    const saved = store.get("palette") || store.get("editorTheme");
+    if (THEMES[saved]) return saved;
+    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "paper" : "carbon";
+  }
   const LANGS = ["pt", "en"];
 
   function detectLang() {
@@ -71,7 +84,7 @@
   const savedHistory = store.get("history", []);
   const state = {
     lang: detectLang(),
-    theme: THEMES[store.get("theme")] ? store.get("theme") : "petrol",
+    theme: initialTheme(),
     cwd: [],
     history: Array.isArray(savedHistory) ? savedHistory.slice(-100) : [],
     hIdx: null,
@@ -402,13 +415,14 @@
   /* Arte ASCII                                                          */
   /* ------------------------------------------------------------------ */
 
-  const BANNER = [
-    "██╗     ██╗   ██╗ ██████╗ █████╗ ███████╗",
-    "██║     ██║   ██║██╔════╝██╔══██╗██╔════╝",
-    "██║     ██║   ██║██║     ███████║███████╗",
-    "██║     ██║   ██║██║     ██╔══██║╚════██║",
-    "███████╗╚██████╔╝╚██████╗██║  ██║███████║",
-    "╚══════╝ ╚═════╝  ╚═════╝╚═╝  ╚═╝╚══════╝",
+  // Monograma "LF", o mesmo da página inicial, em retângulos (x, y, largura,
+  // altura em % da caixa).
+  const MONOGRAM = [
+    [0, 0, 22, 100],
+    [22, 78, 28, 22],
+    [50, 0, 20, 100],
+    [70, 0, 30, 20],
+    [70, 40, 25, 20],
   ];
 
   const RACK = [
@@ -445,42 +459,28 @@
     });
   }
 
-  // Desenha o "█" do banner como retângulos SVG: sem emendas entre blocos,
-  // com a sombra do estilo ANSI Shadow como uma camada deslocada.
+  // Desenha o monograma como SVG, com a sombra em bloco como uma camada
+  // deslocada; cada barra sobe em sequência, da esquerda para a direita.
   function bannerNode() {
     const NS = "http://www.w3.org/2000/svg";
-    const W = 6;
-    const H = 12;
-    const runs = [];
-    BANNER.forEach((row, r) => {
-      for (let c = 0; c < row.length; ) {
-        if (row[c] !== "█") {
-          c++;
-          continue;
-        }
-        const start = c;
-        while (row[c] === "█") c++;
-        runs.push([start, r, c - start]);
-      }
-    });
-    const cols = Math.max(...runs.map(([c, , len]) => c + len));
-    const rows = Math.max(...runs.map(([, r]) => r)) + 1;
+    const W = 66;
+    const H = 60;
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "banner");
-    svg.setAttribute("viewBox", `0 0 ${cols * W + 3} ${rows * H + 4}`);
+    svg.setAttribute("viewBox", `0 0 ${W + 5} ${H + 5}`);
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", P.name);
     svg.setAttribute("shape-rendering", "crispEdges");
-    for (const [cls, dx, dy] of [["shade", 3, 4], ["fill", 0, 0]]) {
+    for (const [cls, d] of [["shade", 5], ["fill", 0]]) {
       const g = document.createElementNS(NS, "g");
       g.setAttribute("class", cls);
-      for (const [c, r, len] of runs) {
+      for (const [x, y, w, hgt] of MONOGRAM) {
         const rect = document.createElementNS(NS, "rect");
-        rect.setAttribute("x", c * W + dx);
-        rect.setAttribute("y", r * H + dy);
-        rect.setAttribute("width", len * W);
-        rect.setAttribute("height", H);
-        if (cls === "fill") rect.style.setProperty("--d", `${Math.round((c / cols) * 520 + r * 18)}ms`);
+        rect.setAttribute("x", (x * W) / 100 + d);
+        rect.setAttribute("y", (y * H) / 100 + d);
+        rect.setAttribute("width", (w * W) / 100);
+        rect.setAttribute("height", (hgt * H) / 100);
+        if (cls === "fill") rect.style.setProperty("--d", `${Math.round(x * 5 + y * 2)}ms`);
         g.append(rect);
       }
       svg.append(g);
@@ -1656,16 +1656,20 @@
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
 
-  function setTheme(t) {
+  // Aplica o tema aos dois modos. Só guarda a escolha quando ela muda, para
+  // que quem nunca escolheu continue seguindo o sistema.
+  function setTheme(t, from = terminal.hidden ? null : themeBtn) {
     const changed = state.theme !== t;
     state.theme = t;
-    store.set("theme", t);
+    if (changed) store.set("palette", t);
     const apply = () => {
       document.documentElement.dataset.theme = t;
       if (metaTheme) metaTheme.setAttribute("content", THEMES[t]);
       if (themeBtn) renderStatus();
+      updateEditorTheme();
+      tracking.refresh();
     };
-    if (changed && !terminal.hidden) morph(apply, themeBtn);
+    if (changed && from) morph(apply, from);
     else apply();
   }
 
@@ -1802,10 +1806,7 @@
   });
 
   langBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.lang)} ${state.lang === "pt" ? "en" : "pt"}`));
-  themeBtn.addEventListener("click", () => {
-    const names = Object.keys(THEMES);
-    runFromUI(`${nameOf(byId.theme)} ${names[(names.indexOf(state.theme) + 1) % names.length]}`);
-  });
+  themeBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.theme)} ${nextTheme(state.theme)}`));
 
   function commandFromHash() {
     const raw = location.hash.replace(/^#/, "");
@@ -1894,9 +1895,6 @@
   const portfolio = $("#portfolio");
   const terminal = $(".tmux");
   const exInput = $("#ex-input");
-  const editorThemes = ["carbon", ...Object.keys(THEMES)];
-  const savedColor = store.get("editorTheme");
-  let editorTheme = editorThemes.includes(savedColor) ? savedColor : "carbon";
   let pendingCommand = "";
   const tracking = createTracking(portfolio, pressEditorKey);
   const inspector = $("#inspector");
@@ -2189,18 +2187,12 @@
   });
 
   function cycleTheme(color, from = $("#execute")) {
-    editorTheme = color || editorThemes[(editorThemes.indexOf(editorTheme) + 1) % editorThemes.length];
-    store.set("editorTheme", editorTheme);
-    morph(() => {
-      updateEditorTheme();
-      tracking.refresh();
-    }, from);
+    setTheme(color || nextTheme(state.theme), from);
   }
 
   function updateEditorTheme() {
-    portfolio.dataset.palette = editorTheme;
-    metaTheme.content = THEMES[editorTheme] || "#0c0c0c";
-    exInput.placeholder = "colorscheme " + editorTheme;
+    portfolio.dataset.palette = state.theme;
+    exInput.placeholder = "colorscheme " + state.theme;
   }
 
   function renderPortfolio() {
@@ -2268,7 +2260,7 @@
       openFile(-1);
     } else if (target >= 0) {
       openFile(target);
-    } else if (!command || (changeColor && (!color || editorThemes.includes(color)))) {
+    } else if (!command || (changeColor && (!color || THEMES[color]))) {
       cycleTheme(color);
     } else {
       pendingCommand = command;

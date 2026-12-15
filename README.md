@@ -52,11 +52,16 @@ Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact
 
 Na página inicial, cada projeto abre como um arquivo `.lua` no próprio editor, em `#editor/<slug>` (por exemplo `#editor/iot-messaging`). Lá, `↑` `↓` (ou `←` `→`) trocam de projeto e `Esc` ou `:q` voltam para `portfolio.lua`; `:e 3` abre um projeto pelo número ou nome.
 
+### Temas
+
+Terminal e página inicial usam a mesma paleta. Sem uma escolha salva, o site segue o sistema: `carbon` (escuro) ou `paper` (claro). O botão de tema, o clique no olho e `Enter` vazio alternam entre os dois; `petrol`, `graphite` e `phosphor` continuam disponíveis com `tema <nome>` no terminal ou `:colorscheme <nome>` no editor.
+
 ## Estrutura
 
 ```
 index.html          estrutura da página (painéis tmux e barra de status)
-styles.css          temas (petrol, graphite, phosphor, paper) e layout
+styles.css          temas do terminal (carbon, paper, petrol, graphite, phosphor) e layout
+portfolio.css       página inicial (editor): paletas e layout
 motion.css          animações (respeitam prefers-reduced-motion e o botão "pausar")
 js/content.js       conteúdo do CV em PT/EN
 js/terminal.js      motor do terminal: comandos, arquivos virtuais, histórico
