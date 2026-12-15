@@ -41,7 +41,8 @@ function createTracking(root, pressEditorKey) {
     keyboard.append(group);
   }
 
-  let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let paused = REDUCED;
   let visible = false;
   let language = "pt";
   let messages = [];
@@ -453,7 +454,9 @@ function createTracking(root, pressEditorKey) {
   }
 
   function updateMotion() {
-    document.documentElement.dataset.motion = paused ? "off" : "on";
+    // Com movimento reduzido no sistema, a pausa padrão mantém os fades curtos de
+    // motion.css; "off" (congela tudo) fica para quem aperta "pausar".
+    document.documentElement.dataset.motion = !paused ? "on" : REDUCED ? "reduced" : "off";
     caret?.classList.remove("busy");
     motion.textContent = language === "pt" ? (paused ? "animar" : "pausar") : (paused ? "play" : "pause");
     replayButton.textContent = language === "pt" ? (replay ? "pular" : "redigitar") : (replay ? "skip" : "replay");
@@ -506,9 +509,20 @@ function createTracking(root, pressEditorKey) {
   new ResizeObserver(refresh).observe(root);
   document.fonts.ready.then(refresh);
 
+  // Olha para um elemento (um link de contato) e pisca.
+  function look(element) {
+    if (paused || !visible || !origin) return;
+    const box = rect(element);
+    pointer = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+    blink();
+    wake();
+    draw();
+  }
+
   return {
     refresh,
     blink,
+    look,
     selectLine,
     toggleReplay,
     stopReplay,

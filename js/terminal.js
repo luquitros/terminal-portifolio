@@ -38,6 +38,20 @@
   // Animações respeitam o sistema (prefers-reduced-motion) e o botão "pausar" da página inicial.
   const still = () => REDUCED_MOTION || document.documentElement.dataset.motion === "off";
 
+  // View Transitions com uma classe no <html> ("vt-<tipo>"), para que cada
+  // tipo tenha a sua animação em motion.css sem interferir nos outros.
+  function transition(kind, update) {
+    if (still() || !document.startViewTransition) {
+      update();
+      return null;
+    }
+    const root = document.documentElement;
+    root.classList.add("vt-" + kind);
+    const t = document.startViewTransition(update);
+    t.finished.finally(() => root.classList.remove("vt-" + kind));
+    return t;
+  }
+
   // Troca de tema com um círculo que se abre a partir do elemento clicado.
   function morph(update, from) {
     if (still() || !document.startViewTransition) return update();
@@ -48,7 +62,7 @@
     root.setProperty("--morph-x", `${x}px`);
     root.setProperty("--morph-y", `${y}px`);
     root.setProperty("--morph-r", `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
-    document.startViewTransition(update);
+    transition("morph", update);
   }
 
   // carbon e paper são a dupla principal (escuro/claro) dos dois modos; os
@@ -242,7 +256,7 @@
       cvHere: "Ou leia aqui mesmo:",
       cvBinary: (f) => `${f}: documento PDF, 2 páginas`,
       copying: "Copiando...",
-      copied: (v) => `Copiado: ${v}`,
+      copied: (v) => `✓ copiado: ${v}`,
       copyFail: "Não foi possível copiar. Selecione o texto e use Ctrl+C.",
       copyUsage: () => ["uso: copiar <email|linkedin|github>. Exemplo: ", cmd("copiar email")],
       openUsage: () => ["uso: abrir <github|linkedin|email|cv>. Exemplo: ", cmd("abrir github")],
@@ -354,7 +368,7 @@
       cvHere: "Or read it right here:",
       cvBinary: (f) => `${f}: PDF document, 2 pages`,
       copying: "Copying...",
-      copied: (v) => `Copied: ${v}`,
+      copied: (v) => `✓ copied: ${v}`,
       copyFail: "Couldn't copy. Select the text and press Ctrl+C.",
       copyUsage: () => ["usage: copy <email|linkedin|github>. Example: ", cmd("copy email")],
       openUsage: () => ["usage: open <github|linkedin|email|cv>. Example: ", cmd("open github")],
@@ -471,6 +485,9 @@
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", P.name);
     svg.setAttribute("shape-rendering", "crispEdges");
+    // A animação de subida só acontece na primeira vez da sessão.
+    if (bannerNode.shown) svg.classList.add("settled");
+    bannerNode.shown = true;
     for (const [cls, d] of [["shade", 5], ["fill", 0]]) {
       const g = document.createElementNS(NS, "g");
       g.setAttribute("class", cls);
@@ -494,17 +511,13 @@
       "pre",
       { class: "rack", "aria-hidden": "true" },
       paint(RACK, (ch) => {
-        if (ch === "•") return led++ % 2 ? "led-act" : "led-ok";
+        // Um LED de atividade; os outros ficam acesos, sem piscar.
+        if (ch === "•") return led++ === 1 ? "led-act" : "led-ok";
         if (ch === "━") return "bay";
         if (ch === "▒") return "vent";
         return ch === " " ? null : "edge";
       }),
     );
-    // Cada LED pisca no seu ritmo, como um rack de verdade.
-    rack.querySelectorAll(".led-act, .led-ok").forEach((led) => {
-      led.style.animationDuration = `${(led.classList.contains("led-act") ? 0.5 : 2.4) + Math.random() * 1.6}s`;
-      led.style.animationDelay = `${-Math.random() * 3}s`;
-    });
     return rack;
   }
 
@@ -777,7 +790,12 @@
   }
 
   function renderRepos() {
-    const box = h("div", { class: "async" }, lnc("dim", T("reposLoading")));
+    // Spinner em braille enquanto a API do GitHub responde.
+    const spin = span("acc", "⠋");
+    const frames = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+    let frame = 0;
+    const spinner = still() ? 0 : setInterval(() => (spin.textContent = frames[++frame % frames.length]), 80);
+    const box = h("div", { class: "async" }, ln(spin, " ", span("dim", T("reposLoading"))));
     const fmt = (d) => new Date(d).toLocaleDateString(T("locale"), { day: "2-digit", month: "short", year: "numeric" });
     fetchRepos()
       .then((repos) => {
@@ -805,7 +823,10 @@
           ln(span("dim", T("reposFallback")), " ", ext(P.github)),
         );
       })
-      .finally(() => keepPromptInView());
+      .finally(() => {
+        clearInterval(spinner);
+        keepPromptInView();
+      });
     return [box];
   }
 
@@ -1392,10 +1413,13 @@
       const nested = kid.matches(".timeline, .bullets, .dl, .neofetch, .shortcuts") ? [...kid.children] : [kid];
       nested.forEach((row, i) => rows.push([row, kid.matches(".dl") ? i % 2 : 0]));
     }
+    // Até 24 ms por linha, mas a resposta inteira começa a aparecer em até 300 ms.
+    const steps = rows.filter(([, sameRow]) => !sameRow).length;
+    const gap = Math.min(24, 300 / Math.max(1, steps));
     let step = 0;
     rows.forEach(([row, sameRow]) => {
       if (!sameRow) step++;
-      row.style.setProperty("--d", `${Math.min(step, 32) * 24}ms`);
+      row.style.setProperty("--d", `${Math.round(step * gap)}ms`);
       row.classList.add("pr");
     });
   }
@@ -2213,6 +2237,14 @@
     tracking.toggleReplay();
   });
   $("#theme-cycle").addEventListener("click", (event) => cycleTheme(undefined, event.currentTarget));
+  // O olho repara nos links de contato: olha para eles e pisca uma vez.
+  const CONTACT = 'a[href^="mailto:"], a[href*="linkedin.com"], a[download], #github';
+  const lookAt = (event) => {
+    const link = event.target.closest?.(CONTACT);
+    if (link && !link.contains(event.relatedTarget)) tracking.look(link);
+  };
+  portfolio.addEventListener("pointerover", lookAt);
+  portfolio.addEventListener("focusin", lookAt);
   $(".eye-space").addEventListener("click", (event) => {
     cycleTheme(undefined, event.currentTarget);
     tracking.blink();
@@ -2366,10 +2398,44 @@
   });
 
   let started = false;
+  // Troca de modo (editor ↔ terminal) e de arquivo ganham uma transição; a
+  // primeira exibição não.
+  let viewShown = false;
   function showView() {
     const command = pendingCommand || commandFromHash();
     pendingCommand = "";
     const showTerminal = location.hash === "#terminal" || Boolean(command);
+    const apply = () => applyView(command, showTerminal);
+    const modeChange = viewShown && showTerminal !== portfolio.hidden;
+    const file = showTerminal ? fileIndex : fileFromHash();
+    const fileChange = viewShown && !showTerminal && !portfolio.hidden && file !== fileIndex;
+    viewShown = true;
+    if (modeChange) transition("mode", apply);
+    else if (fileChange) fileTransition(apply, file, fileIndex);
+    else apply();
+  }
+
+  // Lista → arquivo: o nome do projeto na lista vira o título do arquivo (e o
+  // contrário na volta). Entre arquivos, o título só se transforma.
+  function fileTransition(update, to, from) {
+    if (still() || !document.startViewTransition) return update();
+    const title = $("#file-title");
+    const link = (i) => projectRows[i]?.querySelector("a");
+    const tag = (el) => el && (el.style.viewTransitionName = "file-title");
+    title.style.viewTransitionName = "";
+    tag(from < 0 && link(to) ? link(to) : title);
+    const t = transition("file", () => {
+      update();
+      title.style.viewTransitionName = "";
+      tag(to < 0 && link(from) ? link(from) : title);
+    });
+    t?.finished.finally(() => {
+      title.style.viewTransitionName = "";
+      projectRows.forEach((row) => (row.querySelector("a").style.viewTransitionName = ""));
+    });
+  }
+
+  function applyView(command, showTerminal) {
     const returningHome = portfolio.hidden;
     portfolio.hidden = showTerminal;
     terminal.hidden = !showTerminal;
