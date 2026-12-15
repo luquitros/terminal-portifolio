@@ -82,7 +82,7 @@
   const prefixEl = $("#prefix");
   const clockEl = $("#clock");
   const shellTitle = $("#shell-title");
-  const sideTitle = $("#side-title");
+  const summaryToggle = $("#summary-toggle");
   const metaTheme = $('meta[name="theme-color"]');
 
   function h(tag, props, ...kids) {
@@ -159,16 +159,13 @@
       input: "Digite um comando",
       shellPane: "terminal",
       sidePane: "resumo",
+      lastLogin: "Último acesso",
       nav: "Seções do portfólio",
       langToggle: "Mudar o idioma para inglês",
       themeToggle: (t) => `Tema atual: ${t}. Clique para trocar`,
       run: "Executar",
       bootDone: "Iniciando o shell do portfólio...",
       skipBoot: "qualquer tecla pula",
-      lastLogin: (d) => `Último acesso: ${d}`,
-      firstLogin: "Primeira visita por aqui. Bem-vindo!",
-      hint: () => ["Digite ", cmd("help"), " para ver os comandos ou use as abas na barra de baixo."],
-      startWith: "Comece por:",
       next: "Veja também:",
       groups: { portfolio: "Portfólio", files: "Arquivos", extras: "Extras", shell: "Terminal" },
       keys: "Atalhos",
@@ -274,16 +271,13 @@
       input: "Type a command",
       shellPane: "terminal",
       sidePane: "summary",
+      lastLogin: "Last login",
       nav: "Portfolio sections",
       langToggle: "Switch language to Portuguese",
       themeToggle: (t) => `Current theme: ${t}. Click to change`,
       run: "Run",
       bootDone: "Starting portfolio shell...",
       skipBoot: "press any key to skip",
-      lastLogin: (d) => `Last login: ${d}`,
-      firstLogin: "First visit here. Welcome!",
-      hint: () => ["Type ", cmd("help"), " to see the commands, or use the tabs in the bottom bar."],
-      startWith: "Start with:",
       next: "See also:",
       groups: { portfolio: "Portfolio", files: "Files", extras: "Extras", shell: "Terminal" },
       keys: "Shortcuts",
@@ -1362,7 +1356,7 @@
 
   function renderPrompt() {
     promptLabel.replaceChildren(...promptParts());
-    shellTitle.textContent = `0:bash ${cwdLabel()}`;
+    shellTitle.textContent = `bash ${cwdLabel()}`;
   }
 
   function newEntry(raw) {
@@ -1478,8 +1472,7 @@
     });
   }
 
-  function complete() {
-    const value = input.value;
+  function completionOptions(value) {
     const first = value.match(/^(\s*)(\S*)$/);
     let before;
     let partial;
@@ -1498,7 +1491,12 @@
       const d = REG.get(norm(words[0] || ""));
       candidates = d && d.complete ? d.complete(partial) : [];
     }
-    candidates = [...new Set(candidates)];
+    return { before, partial, candidates: [...new Set(candidates)] };
+  }
+
+  function complete() {
+    const value = input.value;
+    const { before, partial, candidates } = completionOptions(value);
     if (!candidates.length) return;
     if (candidates.length === 1) {
       const c = candidates[0];
@@ -1519,13 +1517,14 @@
   /* Interface: painel lateral, barra de status, tema e idioma           */
   /* ------------------------------------------------------------------ */
 
+  const lastVisit = store.get("lastVisit");
+
   function renderSide() {
     const s = T("side");
     const job = currentJob();
     const edu = C.education[0];
     sideBody.replaceChildren(
       ln(span("em", `${P.host}@imperatriz`)),
-      lnc("dim", "─".repeat(`${P.host}@imperatriz`.length)),
       blank(),
       dl(
         [
@@ -1552,6 +1551,10 @@
         "dl--side",
       ),
     );
+    if (lastVisit) {
+      const date = new Date(lastVisit).toLocaleString(T("locale"), { dateStyle: "short", timeStyle: "short" });
+      sideBody.append(lnc("dim", `${T("lastLogin")}: ${date}`));
+    }
   }
 
   function renderStatus() {
@@ -1569,7 +1572,7 @@
             "aria-current": active ? "true" : null,
             title: L(d.desc),
           },
-          `${i}:${nameOf(d)}${active ? "*" : ""}`,
+          span("win-index", String(i)), nameOf(d),
         );
       }),
     );
@@ -1606,8 +1609,8 @@
     document.documentElement.lang = T("htmlLang");
     document.title = T("title");
     input.setAttribute("aria-label", T("input"));
-    input.setAttribute("placeholder", TOUCH ? T("input") : "");
-    sideTitle.textContent = `1:${T("sidePane")}`;
+    input.setAttribute("placeholder", T("input"));
+    summaryToggle.textContent = T("sidePane");
     $("#statusbar").setAttribute("aria-label", T("nav"));
     renderPrompt();
     renderSide();
@@ -1700,6 +1703,7 @@
   document.addEventListener(
     "keydown",
     (e) => {
+      if (terminal.hidden) return;
       if (!prefixEl.hidden) {
         if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
         e.preventDefault();
@@ -1753,11 +1757,6 @@
     return d && !d.hidden ? words.join(" ") : null;
   }
 
-  window.addEventListener("hashchange", () => {
-    const c = commandFromHash();
-    if (c) submit(c, { gesture: false });
-  });
-
   /* ------------------------------------------------------------------ */
   /* Boot                                                                */
   /* ------------------------------------------------------------------ */
@@ -1776,7 +1775,7 @@
       } catch {
         /* ignora */
       }
-      if (REDUCED_MOTION || seen || location.hash) {
+      if (REDUCED_MOTION || seen) {
         resolveBoot();
         return;
       }
@@ -1811,21 +1810,15 @@
   }
 
   function welcome() {
-    const last = store.get("lastVisit");
     store.set("lastVisit", Date.now());
-    const when = (t) =>
-      new Date(t).toLocaleString(T("locale"), { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     const entry = newEntry(null);
     entry.classList.add("entry--welcome");
     entry.append(
       bannerNode(),
-      lnc("em", P.name),
-      lnc("acc", `${L(P.role)}`),
+      lnc("welcome-name", P.name),
+      ln(L(P.role)),
       lnc("dim", L(P.location)),
-      blank(),
-      lnc("dim", last ? T("lastLogin", when(last)) : T("firstLogin")),
-      ln(T("hint")),
-      ln(span("dim", T("startWith")), " ", cmdRow([n("about"), n("experience"), n("projects"), n("resume")])),
+      h("div", { class: "shortcuts" }, ...[n("about"), n("experience"), n("projects"), n("resume"), "help"].map((name) => cmd(name))),
     );
   }
 
@@ -1833,17 +1826,303 @@
   /* Início                                                              */
   /* ------------------------------------------------------------------ */
 
+  const portfolio = $("#portfolio");
+  const terminal = $(".tmux");
+  const exInput = $("#ex-input");
+  const editorThemes = ["carbon", ...Object.keys(THEMES)];
+  const savedColor = store.get("editorTheme");
+  let editorTheme = editorThemes.includes(savedColor) ? savedColor : "carbon";
+  let pendingCommand = "";
+  const tracking = createTracking(portfolio, pressEditorKey);
+  const inspector = $("#inspector");
+  const browse = $("#browse");
+  let projectIndex = -1;
+  let projectRows = [];
+  let suggestion = "";
+  $("#github").href = P.github;
+
+  function renderSource() {
+    const job = currentJob();
+    const code = $("#code");
+    closePreview();
+    code.replaceChildren();
+    const line = (...parts) => code.append(h("div", { class: "code-line" }, parts));
+    const comment = (text) => line(span("comment", "-- " + text));
+    const keyword = (text) => span("keyword", text);
+    const literal = (value) => span("literal", `"${value}"`);
+    const field = (key, value) => line("  ", span("field", key.padEnd(9)), " = ", literal(value), ",");
+    const route = (id) => "#" + nameOf(byId[id]);
+    const action = (label, href) => h("a", { href }, label);
+    const section = (id) => line(span("comment", "-- ── "), action(n(id), route(id)), span("comment", " ──"));
+
+    comment(P.name);
+    comment(L(P.role) + "  /  " + L(P.location));
+    comment(L({ pt: "Suporte N1/N2, redes e monitoramento de serviços.", en: "Tier 1/2 support, networking and service monitoring." }));
+    line();
+    line(keyword("local "), "lucas = {");
+    field("role", L(job.title));
+    field("company", job.company);
+    field("since", L(job.period).split(" – ")[0]);
+    line("  email     = ", action(`"${P.email}"`, "mailto:" + P.email), ",");
+    line("  github    = ", action(`"${P.github.split("/").pop()}"`, P.github), ",");
+    line("}");
+    line();
+    section("skills");
+    line("lucas.stack = {");
+    line("  network = { ", literal("UniFi"), ", ", literal("pfSense"), ", ", literal("SNMP"), " },");
+    line("  cloud   = { ", literal("AWS"), ", ", literal("TOTVS Cloud"), " },");
+    line("  metrics = { ", literal("Prometheus"), ", ", literal("Grafana"), " },");
+    line("  tools   = { ", literal("Linux"), ", ", literal("Docker"), ", ", literal("Python"), " },");
+    line("}");
+    line();
+    section("projects");
+    line("lucas.projects = {");
+    C.projects.forEach((project, i) => {
+      const stack = L(project.stack).split(", ").slice(0, 4).join(", ");
+      const padding = " ".repeat(Math.max(1, 26 - project.slug.length));
+      line("  [", span("number", String(i + 1)), "] = ",
+        action(`"${project.slug}"`, route("projects") + "/" + (i + 1)), ",",
+        span("stack-note", padding + "-- " + stack),
+      );
+      const row = code.lastElementChild;
+      row.classList.add("project-line");
+      const link = row.querySelector("a");
+      link.setAttribute("aria-label", L(project.name));
+      row.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse" && !tracking.replaying) previewProject(i);
+      });
+      link.addEventListener("focus", () => previewProject(i));
+      row.addEventListener("click", (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.pointerType === "touch" || (TOUCH && event.detail)) {
+          event.preventDefault();
+        }
+        previewProject(i, true);
+      });
+    });
+    projectRows = Array.from(code.querySelectorAll(".project-line"));
+    code.append(inspector);
+    line("}");
+    line();
+    line(span("comment", "-- "), h("span", { id: "typing" }), h("span", { id: "caret", "aria-hidden": "true" }));
+    line(keyword("function "), span("field", "lucas.connect"), "()");
+    line("  ", keyword("return "), action('"linkedin"', P.linkedin), ", ", h("a", { href: cvUrl(), download: CV_NAMES[state.lang] }, `"${n("resume")}.pdf"`));
+    line(keyword("end"));
+    line();
+    line(keyword("return "), "lucas");
+    line();
+    const links = ["about", "experience", "education", "contact"].map((id) => action(n(id), route(id)));
+    line(span("comment", "-- "), links.flatMap((link, i) => i ? ["  /  ", link] : [link]));
+    tracking.setSource(state.lang, [
+      L({ pt: "Entre em contato", en: "Get in touch" }),
+      P.email,
+      P.linkedin.replace("https://www.", ""),
+    ]);
+  }
+
+  function closePreview() {
+    if (projectIndex === -1) return;
+    const current = projectRows[projectIndex];
+    if (current?.contains(document.activeElement)) document.activeElement.blur();
+    current?.classList.remove("selected");
+    projectIndex = -1;
+    inspector.hidden = true;
+    browse.setAttribute("aria-expanded", "false");
+    tracking.selectLine(null);
+  }
+
+  function previewProject(index, scroll = false) {
+    if (index === projectIndex && index >= 0 && !scroll) return;
+    tracking.stopReplay();
+    projectRows[projectIndex]?.classList.remove("selected");
+    projectIndex = (index + C.projects.length) % C.projects.length;
+    const project = C.projects[projectIndex];
+    const row = projectRows[projectIndex];
+    row.classList.add("selected");
+    $("#project-index").textContent = n("projects") + " " + (projectIndex + 1) + "/" + C.projects.length;
+    $("#project-name").textContent = L(project.name);
+    $("#project-description").textContent = L(project.bullets)[0];
+    $("#project-tech").textContent = L(project.stack);
+    $("#open-project").textContent = L({ pt: "Ver detalhes ↵", en: "View details ↵" });
+    $("#open-project").href = row.querySelector("a").href;
+    inspector.hidden = false;
+    browse.setAttribute("aria-expanded", "true");
+    tracking.selectLine(row.querySelector("a"));
+    if (scroll) inspector.scrollIntoView({ block: "nearest" });
+  }
+
+  browse.addEventListener("click", () => {
+    if (projectIndex < 0) previewProject(0, true);
+    else closePreview();
+  });
+  $("#previous-project").addEventListener("click", () => previewProject(projectIndex - 1));
+  $("#next-project").addEventListener("click", () => previewProject(projectIndex + 1));
+  $("#close-project").addEventListener("click", closePreview);
+  $("#replay").addEventListener("click", () => {
+    closePreview();
+    tracking.toggleReplay();
+  });
+  $(".eye-space").addEventListener("click", () => {
+    cycleTheme();
+    tracking.blink();
+  });
+
+  function cycleTheme(color) {
+    editorTheme = color || editorThemes[(editorThemes.indexOf(editorTheme) + 1) % editorThemes.length];
+    store.set("editorTheme", editorTheme);
+    updateEditorTheme();
+    tracking.refresh();
+  }
+
+  function updateEditorTheme() {
+    portfolio.dataset.palette = editorTheme;
+    metaTheme.content = THEMES[editorTheme] || "#0c0c0c";
+    exInput.placeholder = "colorscheme " + editorTheme;
+  }
+
+  function renderPortfolio() {
+    updateEditorTheme();
+    $("#change-language").textContent = otherLang();
+    $("#change-language").setAttribute("aria-label", T("langToggle"));
+    exInput.setAttribute("aria-label", T("input"));
+    browse.textContent = "↑↓ " + n("projects");
+    $("#previous-project").setAttribute("aria-label", T("prev"));
+    $("#next-project").setAttribute("aria-label", T("nextProject"));
+    $("#close-project").setAttribute("aria-label", L({ pt: "Fechar", en: "Close" }));
+    const eye = $(".eye-space");
+    eye.title = L({ pt: "Mudar o tema", en: "Change theme" });
+    eye.setAttribute("aria-label", eye.title);
+    renderSource();
+    updateAction();
+  }
+
+  $("#change-language").addEventListener("click", () => {
+    setLang(otherLang());
+    renderPortfolio();
+  });
+
+  function updateAction() {
+    const value = exInput.value.trimStart().replace(/^:/, "");
+    $("#ex-action").textContent = value ? ":" + T("run").toLowerCase() : ":theme";
+    suggestion = "";
+    if (value) {
+      const { before, candidates } = completionOptions(value);
+      const [candidate] = candidates;
+      if (candidate && norm(before + candidate) !== norm(value)) suggestion = before + candidate;
+    }
+    $("#completion").textContent = suggestion ? "Tab → " + suggestion : "";
+    $("#completion").hidden = !suggestion;
+  }
+
+  function fillCommand(text) {
+    exInput.value = text;
+    exInput.setSelectionRange(text.length, text.length);
+    updateAction();
+  }
+
+  $("#completion").addEventListener("click", () => {
+    fillCommand(suggestion);
+    exInput.focus({ preventScroll: true });
+  });
+  exInput.addEventListener("input", () => {
+    if (projectIndex >= 0) closePreview();
+    updateAction();
+  });
+  exInput.addEventListener("focus", closePreview);
+  $("#ex-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    tracking.stopReplay();
+    const command = exInput.value.trim().replace(/^:/, "");
+    fillCommand("");
+    const [name, color] = command.toLowerCase().split(/\s+/);
+    const changeColor = ["theme", "tema", "colorscheme"].includes(name);
+    if (!command || (changeColor && (!color || editorThemes.includes(color)))) {
+      cycleTheme(color);
+    } else {
+      pendingCommand = command;
+      location.hash = "terminal";
+    }
+  });
+
+  function pressEditorKey(key) {
+    tracking.stopReplay();
+    if (key === "Escape") {
+      closePreview();
+      fillCommand("");
+      exInput.blur();
+    } else if (key === "ArrowUp" || key === "ArrowDown") {
+      const direction = key === "ArrowDown" ? 1 : -1;
+      const index = projectIndex < 0 ? (direction > 0 ? 0 : -1) : projectIndex + direction;
+      previewProject(index, true);
+    } else if (key === "Enter") {
+      if (projectIndex >= 0) $("#open-project").click();
+      else $("#ex-form").requestSubmit();
+    } else if (key === "Tab") {
+      if (suggestion) fillCommand(suggestion);
+    } else {
+      closePreview();
+      const start = exInput.selectionStart;
+      const end = exInput.selectionEnd;
+      const erase = key === "Backspace";
+      const from = erase && start === end ? Math.max(0, start - 1) : start;
+      exInput.setRangeText(erase ? "" : key, from, end, "end");
+      updateAction();
+    }
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (portfolio.hidden || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    const key = event.key;
+    if (event.target.closest("a, button") && ["Enter", " "].includes(key)) return;
+    if (key === "Tab" && suggestion && !event.shiftKey && event.target === exInput) {
+      event.preventDefault();
+      pressEditorKey(key);
+    } else if (key === "Escape" || (["ArrowUp", "ArrowDown"].includes(key) && !exInput.value)) {
+      event.preventDefault();
+      pressEditorKey(key);
+      if (projectIndex >= 0) projectRows[projectIndex].querySelector("a").focus({ preventScroll: true });
+    } else if (key === "Enter" && event.target !== exInput) {
+      event.preventDefault();
+      pressEditorKey(key);
+    } else if (key.length === 1 && event.target !== exInput) {
+      exInput.focus({ preventScroll: true });
+      if (key === ":") event.preventDefault();
+    }
+  });
+
+  let started = false;
+  function showView() {
+    const command = pendingCommand || commandFromHash();
+    pendingCommand = "";
+    const showTerminal = location.hash === "#terminal" || Boolean(command);
+    const returningHome = portfolio.hidden;
+    portfolio.hidden = showTerminal;
+    terminal.hidden = !showTerminal;
+    tracking.setVisible(!showTerminal);
+    if (!showTerminal) {
+      if (returningHome) renderPortfolio();
+      if (location.hash === "#home") window.scrollTo(0, 0);
+      return;
+    }
+
+    metaTheme.content = THEMES[state.theme];
+    if (!started) {
+      started = true;
+      const ready = command ? Promise.resolve() : boot();
+      ready.then(() => {
+        welcome();
+        if (command && !terminal.hidden) submit(command, { gesture: false });
+      });
+    } else if (command) {
+      submit(command, { gesture: false });
+    }
+    if (!TOUCH) input.focus({ preventScroll: true });
+  }
+
   setTheme(state.theme);
   applyLang();
   updateClock();
   setInterval(updateClock, 15000);
-  if (!TOUCH) input.focus({ preventScroll: true });
-
-  boot().then(() => {
-    welcome();
-    const fromHash = commandFromHash();
-    if (fromHash) submit(fromHash, { gesture: false });
-    else screen.scrollTop = 0;
-    if (!TOUCH) input.focus({ preventScroll: true });
-  });
+  window.addEventListener("hashchange", showView);
+  showView();
 })();

@@ -1,0 +1,342 @@
+[hidden] { display: none !important; }
+
+.back-home {
+  align-self: center;
+  margin-right: 1ch;
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 1.35rem;
+}
+
+body:has(#portfolio:not([hidden]))::after { display: none; }
+
+#portfolio {
+  --surface: #0c0c0c;
+  --ink: #e1dbb9;
+  --copy: #aca78e;
+  --note: #92886c;
+  --quiet: #65614f;
+  --mint: #77bc9a;
+  --string: #679881;
+  --orange: #dc794c;
+  --strip: #171716;
+  --column: min(58vw, 100ch);
+  --gutter: 4.6ch;
+  --row: clamp(1.03em, 1.44vh, 1.25em);
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--surface);
+  color: var(--copy);
+  font: clamp(12px, min(1.02vw, 1.44vh), 16px)/var(--row) var(--font);
+  text-shadow: none;
+}
+
+#portfolio[data-palette="petrol"] {
+  --surface: #0b1d23;
+  --ink: #f5d09f;
+  --copy: #c1d3d4;
+  --note: #88a6ad;
+  --quiet: #59787c;
+  --mint: #86ddca;
+  --string: #7ccadb;
+  --orange: #f2aa4c;
+  --strip: #163139;
+}
+
+#portfolio[data-palette="graphite"] {
+  --surface: #0d1117;
+  --ink: #e1e8f1;
+  --copy: #b6bfc8;
+  --note: #949eaa;
+  --quiet: #657284;
+  --mint: #99caff;
+  --string: #88acd4;
+  --orange: #e3b341;
+  --strip: #1b222e;
+}
+
+#portfolio[data-palette="phosphor"] {
+  --surface: #061208;
+  --ink: #d9ff8f;
+  --copy: #92cc94;
+  --note: #75ae7b;
+  --quiet: #467e50;
+  --mint: #7cff8e;
+  --string: #78c980;
+  --orange: #caff9f;
+  --strip: #102b14;
+}
+
+#portfolio[data-palette="paper"] {
+  --surface: #eef1ee;
+  --ink: #1c2a2e;
+  --copy: #344c50;
+  --note: #596c70;
+  --quiet: #808d8d;
+  --mint: #2d715a;
+  --string: #20677a;
+  --orange: #ac4a0c;
+  --strip: #dbe2df;
+}
+
+#portfolio button, #ex-input {
+  font: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+}
+
+#portfolio a, #portfolio button {
+  text-decoration: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#portfolio :is(a, button):hover, #portfolio :focus-visible {
+  color: var(--mint);
+  outline-color: var(--mint);
+}
+
+#tracking {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.workspace, .editor-header, .editor-footer {
+  width: var(--column);
+  transform: translateX(-2vw);
+}
+
+.editor-header, .editor-footer {
+  display: flex;
+  gap: 2.5ch;
+  align-items: center;
+  padding-inline: var(--gutter);
+}
+
+.editor-header { padding-top: 2.9vh; }
+.editor-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  font: inherit;
+  font-weight: 600;
+  margin-right: auto;
+  color: var(--ink);
+}
+
+.monogram {
+  width: 1.1em;
+  height: 1em;
+  background: currentColor;
+  clip-path: polygon(0 0, 22% 0, 22% 78%, 50% 78%, 50% 0, 100% 0, 100% 20%, 70% 20%, 70% 40%, 95% 40%, 95% 60%, 70% 60%, 70% 100%, 0 100%);
+}
+
+#portfolio .editor-header :is(button, a), #portfolio #motion { color: var(--copy); }
+#portfolio .editor-header :is(button, a):hover, #portfolio #motion:hover { color: var(--mint); }
+.editor-header :is(button, a), .editor-footer :is(button, a) { line-height: 2em; }
+.workspace { margin-top: auto; padding-top: 3.2vh; }
+.eye-space { position: absolute; top: 13%; left: 100%; width: 23vw; height: 24%; }
+.filename {
+  display: flex;
+  gap: 2ch;
+  align-items: center;
+  margin: 0 0 var(--row) var(--gutter);
+  color: var(--note);
+}
+
+.filename span { margin-right: auto; }
+#portfolio .filename button { color: var(--copy); }
+#portfolio .filename button:hover, #portfolio #browse[aria-expanded="true"] { color: var(--mint); }
+#portfolio .eye-space { display: block; cursor: pointer; }
+.unwritten { opacity: 0.12; }
+.project-line { cursor: pointer; }
+.project-line.selected { background: var(--strip); }
+.project-line.selected::before { color: var(--mint); }
+#portfolio .project-line.selected a { color: var(--surface); background: var(--mint); }
+
+#inspector {
+  position: absolute;
+  left: calc(100% + 2ch);
+  top: 42%;
+  width: min(20vw, 38ch);
+  padding-left: 1.6ch;
+  border-left: 1px solid var(--quiet);
+  font-size: 0.95em;
+  line-height: 1.5;
+  background: var(--surface);
+}
+
+.inspector-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4ch;
+  color: var(--note);
+}
+
+#project-index { margin-right: auto; }
+#portfolio .inspector-bar button { min-width: 2em; min-height: 2em; }
+#project-name { font: 600 1.05em/1.35 var(--font); margin: 0.5em 0; color: var(--ink); }
+#project-tech { color: var(--note); margin: 0.6em 0; }
+#portfolio #open-project { color: var(--mint); }
+#portfolio #open-project:hover { text-decoration: underline; }
+#portfolio #completion {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mint);
+}
+
+#code { counter-reset: line; }
+.code-line {
+  position: relative;
+  min-height: var(--row);
+  padding-left: var(--gutter);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  counter-increment: line;
+}
+
+.code-line::before {
+  position: absolute;
+  left: 0;
+  width: calc(var(--gutter) - 1ch);
+  text-align: right;
+  content: counter(line);
+  color: var(--quiet);
+  user-select: none;
+}
+
+.code-line:has(#caret)::before,
+.code-line:hover::before, .field { color: var(--ink); }
+.comment, #typing, .stack-note { color: var(--note); }
+.code-line:first-child .comment { color: var(--ink); }
+.keyword { color: var(--mint); }
+.literal { color: var(--string); }
+.number { color: var(--orange); }
+#portfolio .code-line a { color: color-mix(in srgb, var(--mint) 64%, var(--ink)); }
+#portfolio .code-line a:is(:hover, :focus-visible) {
+  color: var(--surface);
+  background: var(--ink);
+}
+
+#caret {
+  display: inline-block;
+  vertical-align: text-bottom;
+  width: 1ch;
+  height: 1em;
+  background: var(--ink);
+}
+
+.vim-status, #ex-form {
+  display: flex;
+  align-items: center;
+  min-height: var(--row);
+  color: var(--ink);
+}
+
+.vim-status {
+  gap: 1ch;
+  padding-right: 1ch;
+  margin-top: 0.25em;
+  background: var(--strip);
+  white-space: nowrap;
+}
+
+.mode { background: var(--mint); color: var(--surface); padding-inline: 1ch; font-weight: 600; }
+#position { margin-left: auto; }
+#ex-input { flex: 1; min-width: 0; caret-color: var(--mint); outline: none; }
+#ex-input::placeholder { color: var(--ink); opacity: 1; }
+#ex-form:focus-within { color: var(--mint); }
+#ex-input:focus::placeholder { opacity: 0.45; }
+#ex-action { color: var(--copy); }
+.key-space {
+  height: max(20vh, 12.3em);
+  margin-top: 2.8vh;
+  display: flex;
+  justify-content: center;
+}
+
+#keys { width: fit-content; color: var(--note); align-self: flex-start; }
+.key-row { display: flex; justify-content: center; }
+#keys .key-row button {
+  color: var(--note);
+  width: 1.8em;
+  height: 1.85em;
+  line-height: 1.85em;
+  text-align: center;
+}
+
+#keys .key-row:last-child button {
+  width: 8em;
+  height: 1.1em;
+  border-bottom: 1px solid var(--quiet);
+}
+#keys .key-row button:is(.hit, :hover, :active) {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+.editor-footer { margin-top: auto; padding-bottom: 0.65vh; }
+.terminal-link { margin-right: auto; }
+.terminal-link span { color: var(--mint); }
+#execute { display: flex; align-items: center; gap: 1.6ch; }
+#execute kbd {
+  font: inherit;
+  line-height: 1.25;
+  padding-inline: 0.85ch;
+  background: var(--ink);
+  color: var(--surface);
+}
+
+#execute:hover kbd { background: var(--mint); }
+
+@media (min-width: 921px) and (max-height: 815px) {
+  #portfolio { font-size: 12px; --row: 12px; }
+  .workspace { padding-top: 1vh; }
+  .editor-header { padding-top: 1.3vh; }
+  .key-space { margin-top: 1.4vh; height: max(18vh, 128px); font-size: 10px; }
+}
+
+@media (max-width: 920px) {
+  #portfolio { --column: min(94vw, 84ch); --row: 1.35em; font-size: 13px; }
+  .workspace, .editor-header, .editor-footer { transform: none; }
+  .workspace { padding-top: 0; }
+  .eye-space { position: static; width: 100%; height: 160px; }
+  #inspector { position: static; width: auto; margin: 1em var(--gutter); }
+  #portfolio .inspector-bar button { min-width: 3em; min-height: 3em; }
+  .filename { flex-wrap: wrap; gap: 0.5em 2ch; }
+  .filename button { min-height: 2.5em; }
+  .project-line { padding-block: 0.32em; }
+  #keys .key-row button { height: 2.2em; }
+  .editor-header { padding-top: 12px; }
+  .editor-footer { padding-bottom: 16px; }
+  .editor-footer :is(a, button), .editor-header :is(a, button) { min-height: 36px; display: flex; align-items: center; }
+  .key-space { height: 165px; }
+  .code-line:has(#caret) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #keys .key-row button { width: min(1.74em, 6.6vw); }
+  #ex-input { font-size: 16px; }
+}
+
+@media (max-width: 1080px) {
+  .stack-note { display: none; }
+}
+
+@media (max-width: 540px) {
+  #portfolio { --gutter: 3.4ch; font-size: 12px; }
+  .editor-header, .editor-footer { padding-inline: 1ch; gap: 1.5ch; }
+  .filename span { width: 100%; }
+  .vim-status span:last-child { display: none; }
+  .code-line { padding-right: 0.5ch; }
+  .key-space { margin-top: 18px; }
+}

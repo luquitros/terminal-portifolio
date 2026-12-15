@@ -22,6 +22,7 @@
     />
     <link rel="preload" href="assets/fonts/IBMPlexMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="portfolio.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -35,43 +36,94 @@
     </script>
   </head>
   <body>
-    <div class="tmux">
-      <div class="panes">
-        <section class="pane pane--shell" aria-labelledby="shell-title">
-          <h1 class="pane__title" id="shell-title">0:bash ~</h1>
-          <div class="pane__body" id="screen">
-            <div id="output" role="log" aria-live="polite" aria-relevant="additions"></div>
-            <form class="prompt" id="command-form" autocomplete="off">
-              <label for="command-input" class="prompt__label" id="prompt-label">guest@lucas:~$</label>
-              <input
-                id="command-input"
-                name="command"
-                type="text"
-                enterkeyhint="send"
-                autocapitalize="off"
-                autocorrect="off"
-                spellcheck="false"
-                aria-label="Digite um comando"
-              />
-            </form>
-          </div>
-        </section>
+    <div id="portfolio" hidden>
+      <canvas id="tracking" aria-hidden="true"></canvas>
+      <header class="editor-header">
+        <h1><span class="monogram" aria-hidden="true"></span>lucas.bandeira</h1>
+        <button id="change-language" type="button"></button>
+        <a id="github" target="_blank" rel="noopener noreferrer">github</a>
+      </header>
 
-        <aside class="pane pane--side" aria-labelledby="side-title">
-          <h2 class="pane__title" id="side-title">1:resumo</h2>
-          <div class="pane__body" id="side-body"></div>
-        </aside>
-      </div>
+      <main class="workspace">
+        <button type="button" class="eye-space"></button>
+        <section class="source" aria-label="portfolio.lua">
+          <div class="filename">
+            <span>-- ── lucas/portfolio.lua ──</span>
+            <button type="button" id="browse"></button>
+            <button type="button" id="replay"></button>
+          </div>
+          <div id="code"></div>
+          <aside id="inspector" hidden>
+            <div class="inspector-bar">
+              <span id="project-index"></span>
+              <button type="button" id="previous-project">←</button>
+              <button type="button" id="next-project">→</button>
+              <button type="button" id="close-project">×</button>
+            </div>
+            <div aria-live="polite">
+              <h2 id="project-name"></h2>
+              <p id="project-description"></p>
+              <p id="project-tech"></p>
+            </div>
+            <a id="open-project"></a>
+          </aside>
+          <div class="vim-status">
+            <span class="mode">INSERT</span>
+            <span>~/lucas/portfolio.lua</span>
+            <span id="position"></span>
+            <span>lua</span>
+          </div>
+          <form id="ex-form" autocomplete="off">
+            <label for="ex-input">:</label>
+            <input id="ex-input" type="text" spellcheck="false" autocapitalize="off" autocorrect="off" />
+            <button id="completion" type="button" hidden></button>
+          </form>
+        </section>
+        <div class="key-space">
+          <div id="keys" role="group"></div>
+        </div>
+      </main>
+
+      <footer class="editor-footer">
+        <a class="terminal-link" href="#terminal"><span>&gt;_</span> terminal</a>
+        <button id="motion" type="button"></button>
+        <button id="execute" type="submit" form="ex-form"><span id="ex-action"></span><kbd>enter ↵</kbd></button>
+      </footer>
+    </div>
+    <div class="tmux" hidden>
+      <header class="toolbar">
+        <a class="back-home" href="#home" aria-label="Portfolio">←</a>
+        <h1 id="shell-title">bash ~</h1>
+        <button type="button" class="status-btn" id="summary-toggle" popovertarget="summary">resumo</button>
+        <button type="button" class="status-btn" id="lang-toggle"></button>
+        <button type="button" class="status-btn" id="theme-toggle"></button>
+        <time class="statusbar__clock" id="clock"></time>
+      </header>
+
+      <aside id="summary" popover aria-labelledby="summary-toggle">
+        <div id="side-body"></div>
+      </aside>
+
+      <main id="screen" aria-labelledby="shell-title">
+        <div id="output" role="log" aria-live="polite" aria-relevant="additions"></div>
+        <form class="prompt" id="command-form" autocomplete="off">
+          <label for="command-input" class="prompt__label" id="prompt-label">guest@lucas:~$</label>
+          <input
+            id="command-input"
+            name="command"
+            type="text"
+            enterkeyhint="send"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            aria-label="Digite um comando"
+          />
+        </form>
+      </main>
 
       <nav class="statusbar" id="statusbar" aria-label="Seções do portfólio">
-        <span class="statusbar__session">[lucas]</span>
+        <span class="statusbar__prefix" id="prefix" hidden>^B</span>
         <div class="statusbar__windows" id="windows"></div>
-        <div class="statusbar__right">
-          <span class="statusbar__prefix" id="prefix" hidden>^B</span>
-          <button type="button" class="status-btn" id="lang-toggle"></button>
-          <button type="button" class="status-btn" id="theme-toggle"></button>
-          <time class="statusbar__clock" id="clock"></time>
-        </div>
       </nav>
     </div>
 
@@ -90,6 +142,7 @@
     </noscript>
 
     <script src="js/content.js"></script>
+    <script src="js/tracking.js"></script>
     <script src="js/terminal.js"></script>
   </body>
 </html>

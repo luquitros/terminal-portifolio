@@ -142,86 +142,68 @@ pre {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100% - 8ch, 112ch);
+  margin-inline: auto;
 }
 
-.panes {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 48ch;
-  gap: 0 1ch;
-  padding: 1.1rem 1ch 0.7rem;
-  min-height: 0;
-}
-
-.pane {
-  position: relative;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line);
-}
-
-/* No tmux, a borda do painel ativo fica verde */
-.pane--shell {
-  border-color: var(--ok);
-}
-
-.pane__title {
-  position: absolute;
-  top: 0;
-  left: 1.5ch;
-  transform: translateY(-50%);
-  padding: 0 1ch;
-  background: var(--bg);
-  color: var(--dim);
-  font-size: 0.86rem;
-  font-weight: 400;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.pane--shell .pane__title {
-  color: var(--ok);
-}
-
-.pane__body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* margem no topo: o texto rolando não passa por baixo do título do painel */
-  margin-top: 0.55rem;
-  padding: 0.75rem 2ch 1rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-
-.pane--shell .pane__body {
-  cursor: text;
-}
-
-/* ------------------------------------------------------------------ */
-/* Barra de status (abas)                                              */
-/* ------------------------------------------------------------------ */
-
+.toolbar,
 .statusbar {
   display: flex;
   align-items: stretch;
-  min-height: 2rem;
-  background: var(--bg-raised);
+  min-height: 4.5rem;
   font-size: 0.93rem;
   white-space: nowrap;
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
-.statusbar__session {
+.toolbar {
+  border-bottom: 1px solid var(--line);
+}
+
+#shell-title {
   display: flex;
   align-items: center;
-  padding: 0 1ch;
-  background: var(--ok);
-  color: var(--on-acc);
+  gap: 1.5ch;
+  margin-right: auto;
+  font: inherit;
+}
+
+#shell-title::before {
+  content: ">_";
+  color: var(--acc);
+  font-size: 1.4rem;
   font-weight: 600;
-  text-shadow: none;
+}
+
+#summary {
+  inset: 5rem max(2ch, (100vw - 112ch) / 2) auto auto;
+  margin: 0;
+  width: min(52ch, 100% - 4ch);
+  max-height: calc(100dvh - 7rem);
+  padding: 2rem;
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.toolbar:has(+ #summary:popover-open) #summary-toggle {
+  color: var(--acc);
+}
+
+#screen {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(2rem, 9vh, 7rem) 0 2rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  cursor: text;
+}
+
+/* Barra de status (abas) */
+.statusbar {
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .statusbar__windows {
@@ -255,22 +237,23 @@ pre {
   color: var(--fg);
 }
 
+.win {
+  flex: 1;
+}
+
+.win-index {
+  margin-right: 0.75ch;
+  font-size: 0.85em;
+}
+
 .win[aria-current="true"] {
-  background: var(--acc);
-  color: var(--on-acc);
-  font-weight: 600;
-  text-shadow: none;
+  color: var(--acc);
+  box-shadow: inset 0 2px var(--acc);
 }
 
 .win:focus-visible,
 .status-btn:focus-visible {
   outline-offset: -2px;
-}
-
-.statusbar__right {
-  display: flex;
-  align-items: stretch;
-  border-left: 1px solid var(--line);
 }
 
 .status-btn .on {
@@ -294,7 +277,7 @@ pre {
 .statusbar__clock {
   display: flex;
   align-items: center;
-  padding: 0 1.5ch 0 1ch;
+  padding-left: 2ch;
   color: var(--fg);
 }
 
@@ -321,7 +304,26 @@ pre {
 }
 
 .entry--welcome {
-  margin-bottom: 0.4rem;
+  margin-bottom: 2.5rem;
+}
+
+.welcome-name {
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin-bottom: 0.35rem;
+}
+
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5ch;
+  margin-top: 1.8rem;
+}
+
+.shortcuts .cmd {
+  text-decoration-style: solid;
+  text-underline-offset: 0.4em;
 }
 
 .echo {
@@ -519,9 +521,9 @@ pre {
 
 .banner {
   display: block;
-  width: min(100%, 25rem);
+  width: min(80%, 21rem);
   height: auto;
-  margin: 0.3rem 0 1.2rem;
+  margin: 0 0 2rem;
 }
 
 .banner .fill {
@@ -664,28 +666,30 @@ pre {
   }
 }
 
-@media (max-width: 1080px) {
-  .panes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pane--side {
-    display: none;
-  }
-
-}
-
 @media (max-width: 720px) {
   :root {
     --fs: 13px;
   }
 
-  .panes {
-    padding: 0.9rem 0.5ch 0.4rem;
+  .tmux {
+    width: calc(100% - 4ch);
   }
 
-  .pane__body {
-    padding: 1.1rem 1.4ch 0.8rem;
+  .toolbar,
+  .statusbar {
+    min-height: 4rem;
+  }
+
+  .toolbar .status-btn {
+    padding: 0 0.65ch;
+  }
+
+  #summary {
+    padding: 1.5rem;
+  }
+
+  .shortcuts {
+    gap: 0.7rem 1.6ch;
   }
 
   .job {
@@ -724,10 +728,6 @@ pre {
 }
 
 @media (pointer: coarse) {
-  .statusbar {
-    min-height: 2.75rem;
-  }
-
   .win,
   .status-btn {
     padding: 0 1.4ch;
