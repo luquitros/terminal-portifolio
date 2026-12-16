@@ -265,6 +265,18 @@
       cvBinary: (f) => `${f}: documento PDF, 2 páginas`,
       copying: "Copiando...",
       copied: (v) => `✓ copiado: ${v}`,
+      grepUsage: "uso: grep <termo>",
+      grepNone: (t) => `grep: nenhuma ocorrência de "${t}"`,
+      grepCount: (n, f) => `${n} ${n === 1 ? "linha" : "linhas"} em ${f} ${f === 1 ? "arquivo" : "arquivos"}`,
+      jobIntro: "Cole a descrição de uma vaga depois do comando: eu mostro quais tecnologias pedidas aparecem no portfólio e em qual arquivo.",
+      jobTry: "exemplo:",
+      jobExample: "vaga Analista de infraestrutura com Linux, Docker, AWS, Zabbix e inglês",
+      jobNone: "Não reconheci nenhum termo técnico nessa descrição.",
+      jobGrep: "Dá para procurar um termo direto:",
+      jobSummary: (n, k) => `${n} ${n === 1 ? "termo técnico reconhecido" : "termos técnicos reconhecidos"} na vaga · ${k} no portfólio`,
+      jobVia: (w) => `via ${w}`,
+      jobMissing: "não aparece no portfólio",
+      jobNote: `✓ aparece no portfólio (clique para ver as linhas) · ausente não quer dizer que o ${P.short.split(" ")[0]} não conheça: vale perguntar.`,
       copyFail: "Não foi possível copiar. Selecione o texto e use Ctrl+C.",
       copyUsage: () => ["uso: copiar <email|linkedin|github>. Exemplo: ", cmd("copiar email")],
       openUsage: () => ["uso: abrir <github|linkedin|email|cv>. Exemplo: ", cmd("abrir github")],
@@ -377,6 +389,18 @@
       cvBinary: (f) => `${f}: PDF document, 2 pages`,
       copying: "Copying...",
       copied: (v) => `✓ copied: ${v}`,
+      grepUsage: "usage: grep <term>",
+      grepNone: (t) => `grep: no matches for "${t}"`,
+      grepCount: (n, f) => `${n} ${n === 1 ? "line" : "lines"} in ${f} ${f === 1 ? "file" : "files"}`,
+      jobIntro: "Paste a job description after the command: I'll show which of the requested technologies appear in the portfolio, and in which file.",
+      jobTry: "example:",
+      jobExample: "job Infrastructure analyst with Linux, Docker, AWS, Zabbix and English",
+      jobNone: "I didn't recognize any technical terms in that description.",
+      jobGrep: "You can search for a term directly:",
+      jobSummary: (n, k) => `${n} technical ${n === 1 ? "term" : "terms"} recognized in the job · ${k} in the portfolio`,
+      jobVia: (w) => `via ${w}`,
+      jobMissing: "not in the portfolio",
+      jobNote: `✓ appears in the portfolio (click to see the lines) · missing doesn't mean ${P.short.split(" ")[0]} doesn't know it: worth asking.`,
       copyFail: "Couldn't copy. Select the text and press Ctrl+C.",
       copyUsage: () => ["usage: copy <email|linkedin|github>. Example: ", cmd("copy email")],
       openUsage: () => ["usage: open <github|linkedin|email|cv>. Example: ", cmd("open github")],
@@ -616,6 +640,8 @@
       lnc("dim", L(p.stack)),
       blank(),
       bullets(L(p.bullets)),
+      // Runbook: o mesmo diagrama de fluxo do arquivo .lua da página inicial
+      p.flow ? [blank(), L(p.flow).map((step) => lnc(/^\s/.test(step) ? "dim flow-ln" : "flow-ln", step))] : null,
       p.link ? [blank(), ln(span("dim", T("code")), " ", ext(p.link))] : null,
       blank(),
       ln(nav),
@@ -922,6 +948,254 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Busca (grep) e triagem de vaga                                      */
+  /* ------------------------------------------------------------------ */
+
+  // Texto de cada arquivo do sistema virtual, linha por linha, como o cat mostra.
+  // Linhas de navegação (só botões de comando) ficam de fora.
+  function textLines(nodes) {
+    const out = [];
+    const flat = (el) => {
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll(".cmd--quiet").forEach((b) => b.remove());
+      return copy.textContent.replace(/\s+/g, " ").trim();
+    };
+    const walk = (node) => {
+      if (node == null || node === false) return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (typeof node === "string") {
+        if (node.trim()) out.push(node.trim());
+        return;
+      }
+      if (!(node instanceof Element)) return;
+      if (node.matches("dl")) {
+        node.querySelectorAll(":scope > dt").forEach((dt) => out.push(`${flat(dt)}: ${flat(dt.nextElementSibling)}`));
+        return;
+      }
+      if (node.matches(".ln, li, p") || !node.firstElementChild) {
+        if (node.querySelector(".cmd")) return;
+        const text = flat(node);
+        if (text) out.push(text);
+        return;
+      }
+      [...node.children].forEach(walk);
+    };
+    walk(nodes);
+    return out;
+  }
+
+  // [{ path: ["projects", "x.md"], lines: [...] }] no idioma atual (PDFs ficam de fora).
+  function corpus() {
+    if (corpus.lang === state.lang) return corpus.files;
+    const files = [];
+    const visit = (node, segs) => {
+      for (const [name, child] of Object.entries(node.children)) {
+        if (child.type === "dir") visit(child, [...segs, name]);
+        else if (!name.endsWith(".pdf")) files.push({ path: [...segs, name], lines: textLines(child.render()) });
+      }
+    };
+    visit(FS, []);
+    corpus.lang = state.lang;
+    corpus.files = files;
+    return files;
+  }
+
+  // Trechos de "text" que casam com "needle", sem diferenciar maiúsculas e acentos.
+  function matchRanges(text, needle) {
+    let flat = "";
+    const at = [];
+    [...text].forEach((ch, i) => {
+      for (const c of norm(ch)) {
+        flat += c;
+        at.push(i);
+      }
+    });
+    const chars = [...text];
+    const target = norm(needle);
+    const ranges = [];
+    for (let i = flat.indexOf(target); target && i >= 0; i = flat.indexOf(target, i + target.length)) {
+      ranges.push([at[i], at[i + target.length - 1] + 1]);
+    }
+    return { chars, ranges };
+  }
+
+  function highlight(text, needle) {
+    const { chars, ranges } = matchRanges(text, needle);
+    const out = [];
+    let last = 0;
+    for (const [a, b] of ranges) {
+      out.push(chars.slice(last, a).join(""), h("mark", { class: "hit" }, chars.slice(a, b).join("")));
+      last = b;
+    }
+    out.push(chars.slice(last).join(""));
+    return out;
+  }
+
+  function grepLines(needle) {
+    return corpus()
+      .map((f) => ({ ...f, hits: f.lines.map((text, i) => [i + 1, text]).filter(([, text]) => matchRanges(text, needle).ranges.length) }))
+      .filter((f) => f.hits.length);
+  }
+
+  function renderGrep(args) {
+    const needle = args.filter((a) => !/^-/.test(a)).join(" ").trim();
+    if (!needle) return [lnc("err", T("grepUsage")), ln(cmdRow(["grep docker", "grep snmp", "grep python"]))];
+    const files = grepLines(needle);
+    if (!files.length) return [lnc("dim", T("grepNone", needle))];
+    const total = files.reduce((sum, f) => sum + f.hits.length, 0);
+    return [
+      files.map((f, i) => [
+        i ? blank() : null,
+        ln(cmd(`cat ${absLabel(f.path)}`, absLabel(f.path), "cmd--file")),
+        f.hits.map(([n, text]) => h("div", { class: "ln grep-hit" }, span("dim", String(n).padStart(3) + "  "), highlight(text, needle))),
+      ]),
+      blank(),
+      lnc("dim", T("grepCount", total, files.length)),
+    ];
+  }
+
+  // Tecnologias e práticas comuns em vagas de infra, suporte e desenvolvimento.
+  // [rótulo, termos procurados na vaga, termos que contam como evidência no
+  // portfólio (por padrão, os mesmos)]. Tudo em minúsculas e sem acento.
+  const TERMS = [
+    ["Linux", ["linux", "ubuntu", "debian", "centos", "red hat", "rhel"]],
+    ["Windows", ["windows"]],
+    ["Windows Server", ["windows server"]],
+    ["Active Directory", ["active directory", "ldap"]],
+    ["Microsoft 365", ["microsoft 365", "office 365", "o365", "m365"]],
+    ["Docker", ["docker", "container", "containers", "conteiner", "conteineres", "containerized", "containerizacao"]],
+    ["Kubernetes", ["kubernetes", "k8s"]],
+    ["AWS", ["aws", "amazon web services", "ec2", "s3"]],
+    ["Azure", ["azure"]],
+    ["Google Cloud", ["gcp", "google cloud"]],
+    ["Cloud", ["cloud", "nuvem", "computacao em nuvem"]],
+    [{ pt: "Virtualização", en: "Virtualization" }, ["virtualizacao", "virtualization", "maquinas virtuais", "maquina virtual", "virtual machines", "virtual machine", "vm", "vms"]],
+    ["VMware", ["vmware", "vsphere", "esxi"]],
+    ["Hyper-V", ["hyper-v", "hyperv"]],
+    ["Proxmox", ["proxmox"]],
+    [{ pt: "Redes", en: "Networking" }, ["redes", "rede de computadores", "infraestrutura de rede", "networking", "network infrastructure", "computer networks"], ["redes", "rede", "network", "networking"]],
+    ["TCP/IP", ["tcp/ip", "tcp"]],
+    ["DNS", ["dns"]],
+    ["DHCP", ["dhcp"]],
+    ["VPN", ["vpn", "vpns"]],
+    ["VLAN", ["vlan", "vlans"]],
+    ["Firewall", ["firewall", "firewalls"], ["firewall", "firewalls", "pfsense"]],
+    ["pfSense", ["pfsense"]],
+    ["UniFi", ["unifi", "ubiquiti"]],
+    ["MikroTik", ["mikrotik"]],
+    ["Cisco", ["cisco", "ccna"]],
+    ["SNMP", ["snmp"]],
+    [{ pt: "Monitoramento", en: "Monitoring" }, ["monitoramento", "monitoring", "observabilidade", "observability"]],
+    ["Prometheus", ["prometheus"]],
+    ["Grafana", ["grafana"]],
+    ["Zabbix", ["zabbix"]],
+    ["Nagios", ["nagios"]],
+    ["Git", ["git"]],
+    ["GitHub", ["github"]],
+    ["GitLab", ["gitlab"]],
+    ["CI/CD", ["ci/cd", "integracao continua", "entrega continua", "continuous integration", "continuous delivery", "github actions"]],
+    ["Jenkins", ["jenkins"]],
+    ["Terraform", ["terraform"]],
+    ["Ansible", ["ansible"]],
+    ["IaC", ["iac", "infraestrutura como codigo", "infrastructure as code"]],
+    ["Python", ["python"]],
+    ["JavaScript", ["javascript"]],
+    ["TypeScript", ["typescript"]],
+    ["Node.js", ["node.js", "nodejs"]],
+    ["Bash", ["bash", "shell script", "shell scripting", "shellscript"]],
+    ["PowerShell", ["powershell"]],
+    ["SQL", ["sql", "banco de dados", "bancos de dados", "database", "databases"]],
+    ["PostgreSQL", ["postgresql", "postgres"]],
+    ["MySQL", ["mysql", "mariadb"]],
+    ["React", ["react", "reactjs"]],
+    ["HTML/CSS", ["html", "css"]],
+    ["APIs REST", ["api", "apis", "restful", "rest api", "api rest", "apis rest"]],
+    ["FastAPI", ["fastapi"]],
+    ["pandas", ["pandas"]],
+    ["RabbitMQ", ["rabbitmq"]],
+    ["Kafka", ["kafka"]],
+    ["Mensageria", ["mensageria", "messaging", "amqp", "mqtt", "message broker"]],
+    ["IoT", ["iot", "internet das coisas", "internet of things"]],
+    ["ERP", ["erp", "totvs", "winthor", "protheus"]],
+    ["SAP", ["sap"]],
+    [{ pt: "Suporte N1/N2", en: "IT support (L1/L2)" }, ["suporte tecnico", "suporte de ti", "help desk", "helpdesk", "service desk", "suporte ao usuario", "suporte a usuarios", "n1", "n2", "nivel 1", "nivel 2", "tier 1", "tier 2", "technical support", "it support"], ["n1", "n2", "tier 1", "tier 2", "suporte tecnico", "technical support", "it support", "suporte de ti"]],
+    ["Troubleshooting", ["troubleshooting", "resolucao de problemas", "resolucao de incidentes", "incidentes", "incidents"], ["troubleshooting", "diagnostico", "diagnosing", "incidentes", "incidents"]],
+    ["Hardware", ["hardware"]],
+    ["Impressoras", ["impressoras", "impressora", "printers", "printer"]],
+    ["ITIL", ["itil"]],
+    ["Jira", ["jira"]],
+    ["GLPI", ["glpi"]],
+    [{ pt: "Documentação", en: "Documentation" }, ["documentacao", "documentation"]],
+    ["Backup", ["backup", "backups"]],
+    [{ pt: "Segurança da informação", en: "Information security" }, ["seguranca da informacao", "information security", "cybersecurity", "ciberseguranca"]],
+    ["Nginx", ["nginx"]],
+    ["Apache", ["apache"]],
+    // Evidência só no nível declarado (education.txt), não em "versão em inglês" do site
+    [{ pt: "Inglês", en: "English" }, ["ingles", "english"], ["ingles:", "english:"]],
+  ];
+
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hasWord = (text, word) => new RegExp(`(^|[^a-z0-9])${escapeRe(word)}(?![a-z0-9])`).test(text);
+
+  // Termos da vaga, na ordem em que aparecem, com onde cada um aparece no portfólio.
+  function matchJob(text) {
+    // "redes sociais" e "social media" não são redes de computadores
+    const job = norm(text).replace(/redes sociais|social media|social networks?/g, " ");
+    const files = corpus().map((f) => ({ path: f.path, text: norm(f.lines.join("\n")) }));
+    return TERMS.map(([name, wanted, evidence = wanted]) => {
+      const label = L(name);
+      const positions = wanted.filter((w) => hasWord(job, w)).map((w) => job.search(new RegExp(`(^|[^a-z0-9])${escapeRe(w)}(?![a-z0-9])`)));
+      if (!positions.length) return null;
+      const found = files
+        .map((f) => ({ path: f.path, word: evidence.find((w) => hasWord(f.text, w)) }))
+        .filter((f) => f.word);
+      return { label, at: Math.min(...positions), found, via: found.length && !wanted.some((w) => found[0].word.startsWith(w)) ? found[0].word : null };
+    })
+      .filter(Boolean)
+      .sort((a, b) => a.at - b.at);
+  }
+
+  function renderJob(args) {
+    const text = (args[0] || "").trim();
+    if (!text) {
+      // A linha fica com "vaga " escrito: só falta colar a descrição.
+      if (!input.value) {
+        input.value = n("job") + " ";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return [
+        ln(T("jobIntro")),
+        ln(span("dim", T("jobTry")), " ", cmd(T("jobExample"))),
+      ];
+    }
+    const terms = matchJob(text);
+    if (!terms.length) return [lnc("dim", T("jobNone")), ln(span("dim", T("jobGrep")), " ", cmd("grep docker"))];
+    const have = terms.filter((t) => t.found.length);
+    const missing = terms.filter((t) => !t.found.length);
+    const width = Math.max(...terms.map((t) => t.label.length)) + 2;
+    const name = (f) => f.path[f.path.length - 1];
+    return [
+      ln(span("em", T("jobSummary", terms.length, have.length))),
+      blank(),
+      have.map((t) =>
+        h(
+          "div",
+          { class: "ln job-hit", style: `--hang: ${width + 2}ch` },
+          span("ok", "✓ "),
+          cmd(`grep ${t.found[0].word}`, t.label, "cmd--strong"),
+          " ".repeat(Math.max(1, width - t.label.length)),
+          t.found.slice(0, 3).flatMap((f, i) => [i ? span("dim", " · ") : null, cmd(`cat ${absLabel(f.path)}`, name(f), "cmd--file")]),
+          t.found.length > 3 ? span("dim", ` +${t.found.length - 3}`) : null,
+          t.via ? span("dim", `  (${T("jobVia", t.via)})`) : null,
+        ),
+      ),
+      missing.length ? [blank(), missing.map((t) => ln(span("dim", "· "), span("dim", t.label.padEnd(width)), span("dim", T("jobMissing"))))] : null,
+      blank(),
+      lnc("dim", T("jobNote")),
+    ];
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Comandos                                                            */
   /* ------------------------------------------------------------------ */
 
@@ -1021,6 +1295,17 @@
     desc: desc("abre o currículo em PDF", "opens the PDF resume"),
     run: renderResume,
   });
+  def({
+    id: "job",
+    name: { pt: "vaga", en: "job" },
+    aliases: ["match", "fit"],
+    group: "portfolio",
+    // Recebe a linha inteira: descrições de vaga trazem ";", "&&" e aspas.
+    raw: true,
+    args: { pt: "<descrição da vaga>", en: "<job description>" },
+    desc: desc("compara uma vaga com o portfólio", "compares a job post with the portfolio"),
+    run: renderJob,
+  });
 
   // Arquivos
   def({
@@ -1101,6 +1386,16 @@
     group: "files",
     desc: desc("mostra a pasta atual", "prints the current folder"),
     run: () => [ln([HOME, ...state.cwd].join("/"))],
+  });
+  def({
+    id: "grep",
+    name: { pt: "grep", en: "grep" },
+    aliases: ["buscar", "search", "find"],
+    group: "files",
+    args: { pt: "<termo>", en: "<term>" },
+    desc: desc("procura um termo em todos os arquivos", "searches every file for a term"),
+    complete: (partial) => C.stack.filter((t) => t.startsWith(partial)),
+    run: renderGrep,
   });
 
   // Extras
@@ -1473,16 +1768,17 @@
       append(ctx, notFound(argv[0]));
       return false;
     }
+    const args = d.raw ? [line.trim().replace(/^\S+\s*/, "")] : argv.slice(1);
     let out;
     try {
-      out = d.run(argv.slice(1), ctx) || [];
+      out = d.run(args, ctx) || [];
     } catch (err) {
       console.error(err);
       out = [lnc("err", T("crash"))];
     }
     append(ctx, out);
     const failed = isError(out);
-    if (d.window && !failed) setWindow(d.id, argv.slice(1));
+    if (d.window && !failed) setWindow(d.id, args);
     // Comandos sem aba (help, ls, neofetch...) deixam de destacar a aba anterior;
     // idioma e tema só mudam a aparência e mantêm a aba.
     else if (!failed && state.window && !["lang", "theme"].includes(d.id)) {
@@ -1518,8 +1814,10 @@
       } else {
         if (expanded !== line) append(ctx, lnc("dim", expanded));
         pushHistory(expanded);
-        // "a && b" para no primeiro erro; "a ; b" executa tudo
-        const parts = expanded.split(/\s*(&&|;)\s*/);
+        // "a && b" para no primeiro erro; "a ; b" executa tudo. Comandos "raw"
+        // (vaga) recebem a linha inteira, sem divisão.
+        const head = REG.get(norm(tokenize(expanded)[0] || ""));
+        const parts = head?.raw ? [expanded] : expanded.split(/\s*(&&|;)\s*/);
         let ok = true;
         for (let i = 0; i < parts.length; i += 2) {
           const op = parts[i - 1];
@@ -1866,6 +2164,19 @@
     }
   });
 
+  // Texto colado com quebras de linha (uma descrição de vaga) vira uma linha só.
+  // Texto colado com várias linhas (uma descrição de vaga, por exemplo) vira uma linha só,
+  // com espaços no lugar das quebras: o <input> apagaria as quebras e colaria as palavras.
+  function pasteAsOneLine(event) {
+    const field = event.currentTarget;
+    const text = event.clipboardData?.getData("text") || "";
+    if (!/[\r\n]/.test(text)) return;
+    event.preventDefault();
+    field.setRangeText(text.replace(/\s+/g, " ").trim(), field.selectionStart, field.selectionEnd, "end");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  input.addEventListener("paste", pasteAsOneLine);
+
   langBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.lang)} ${state.lang === "pt" ? "en" : "pt"}`));
   themeBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.theme)} ${nextTheme(state.theme)}`));
 
@@ -1944,7 +2255,7 @@
       lnc("welcome-name", P.name),
       ln(L(P.role)),
       lnc("dim", L(P.location)),
-      h("div", { class: "shortcuts" }, ...[n("about"), n("experience"), n("projects"), n("resume"), "help"].map((name) => cmd(name))),
+      h("div", { class: "shortcuts" }, ...[n("about"), n("experience"), n("projects"), n("resume"), n("job"), "help"].map((name) => cmd(name))),
     );
     printIn(entry);
   }
@@ -2005,7 +2316,8 @@
     const code = $("#code");
     closePreview();
     code.replaceChildren();
-    const line = (...parts) => code.append(h("div", { class: "code-line" }, parts));
+    // Linhas vazias levam a classe "blank": em notebooks baixos elas somem para o arquivo caber na tela.
+    const line = (...parts) => code.append(h("div", { class: parts.length ? "code-line" : "code-line blank" }, parts));
     const comment = (text) => line(span("comment", "-- " + text));
     const keyword = (text) => span("keyword", text);
     const literal = (value) => span("literal", `"${value}"`);
@@ -2102,11 +2414,21 @@
     comment(P.name);
     comment(L(P.role) + "  /  " + L(P.location));
     comment(L({ pt: "Suporte N1/N2, redes e monitoramento de serviços.", en: "Tier 1/2 support, networking and service monitoring." }));
+    // Para quem está contratando: a triagem de vaga fica a um clique, sem precisar achar o terminal.
+    const hiring = action(L({ pt: "compare uma vaga com este portfólio →", en: "match a job description to this portfolio →" }), route("job"));
+    hiring.classList.add("hiring");
+    line(span("comment", L({ pt: "-- recrutando? ", en: "-- hiring? " })), hiring);
     line();
     line(keyword("local "), "lucas = {");
     field("role", L(job.title));
     field("company", job.company);
     field("since", L(job.period).split(" – ")[0]);
+    // Credenciais que sustentam uma candidatura júnior: visíveis sem sair da página inicial.
+    const study = C.education[0];
+    const english = C.languages.find((language) => language.code === "en");
+    if (study) field("education", `${L(study.title)}, ${study.school} (${study.period})`);
+    if (C.certifications[0]) field("cert", C.certifications[0].name);
+    if (english) field("english", L(english.level));
     line("  email     = ", action(`"${P.email}"`, "mailto:" + P.email), ",");
     line("  github    = ", action(`"${P.github.split("/").pop()}"`, P.github), ",");
     line("}");
@@ -2159,6 +2481,11 @@
       P.name,
       h("p", null, L(P.role) + ", " + L(P.location) + "."),
       h("p", null, `${L(job.title)}, ${job.company}, ${T("since", L(job.period).split(" – ")[0])}.`),
+      h("p", null, [
+        study && `${L(study.title)}, ${study.school} (${study.period}). `,
+        C.certifications[0] && `${C.certifications[0].name}. `,
+        english && `${L(english.name)}: ${L(english.level)}.`,
+      ].filter(Boolean).join("")),
       h("p", null, "Stack: " + Object.values(HOME_STACK).flat().join(", ") + "."),
       h("p", null, L({ pt: `${C.projects.length} projetos, listados abaixo.`, en: `${C.projects.length} projects, listed below.` })),
     );
@@ -2360,6 +2687,7 @@
     updateAction();
   });
   exInput.addEventListener("focus", closePreview);
+  exInput.addEventListener("paste", pasteAsOneLine);
   $("#ex-form").addEventListener("submit", (event) => {
     event.preventDefault();
     tracking.stopReplay();
