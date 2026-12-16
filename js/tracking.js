@@ -439,11 +439,17 @@ function createTracking(root, pressEditorKey) {
     updateMotion();
   }
 
+  // Linhas visíveis do arquivo: em notebooks baixos as linhas vazias ficam ocultas
+  // e não contam na numeração nem na posição do cursor.
+  function codeRows() {
+    return Array.from(root.querySelectorAll(".code-line")).filter((row) => row.getClientRects().length);
+  }
+
   function toggleReplay() {
     if (replay) return stopReplay();
     paused = false;
     pointer = null;
-    const rows = Array.from(root.querySelectorAll(".code-line"));
+    const rows = codeRows();
     rows.forEach((row) => row.classList.add("unwritten"));
     replay = { rows, index: 0, column: 0 };
     mode.textContent = "REPLAY";
@@ -457,7 +463,7 @@ function createTracking(root, pressEditorKey) {
     mode.textContent = link ? "SELECT" : "INSERT";
     if (!caret) return;
     if (link) {
-      const rows = Array.from(root.querySelectorAll(".code-line"));
+      const rows = codeRows();
       position.textContent = (rows.indexOf(link.parentElement) + 1) + ":1";
     } else {
       position.textContent = lineNumber + ":" + (length + 4);
@@ -554,7 +560,7 @@ function createTracking(root, pressEditorKey) {
       typing = root.querySelector("#typing");
       typing.textContent = phrases[0];
       caret = root.querySelector("#caret");
-      lineNumber = Array.from(root.querySelectorAll(".code-line")).indexOf(caret.parentElement) + 1;
+      lineNumber = codeRows().indexOf(caret.parentElement) + 1;
       position.textContent = lineNumber + ":" + (length + 4);
       refresh();
       updateMotion();

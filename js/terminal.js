@@ -1158,6 +1158,11 @@
   function renderJob(args) {
     const text = (args[0] || "").trim();
     if (!text) {
+      // A linha fica com "vaga " escrito: só falta colar a descrição.
+      if (!input.value) {
+        input.value = n("job") + " ";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       return [
         ln(T("jobIntro")),
         ln(span("dim", T("jobTry")), " ", cmd(T("jobExample"))),
@@ -2160,13 +2165,17 @@
   });
 
   // Texto colado com quebras de linha (uma descrição de vaga) vira uma linha só.
-  input.addEventListener("paste", (event) => {
+  // Texto colado com várias linhas (uma descrição de vaga, por exemplo) vira uma linha só,
+  // com espaços no lugar das quebras: o <input> apagaria as quebras e colaria as palavras.
+  function pasteAsOneLine(event) {
+    const field = event.currentTarget;
     const text = event.clipboardData?.getData("text") || "";
     if (!/[\r\n]/.test(text)) return;
     event.preventDefault();
-    input.setRangeText(text.replace(/\s+/g, " ").trim(), input.selectionStart, input.selectionEnd, "end");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+    field.setRangeText(text.replace(/\s+/g, " ").trim(), field.selectionStart, field.selectionEnd, "end");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  input.addEventListener("paste", pasteAsOneLine);
 
   langBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.lang)} ${state.lang === "pt" ? "en" : "pt"}`));
   themeBtn.addEventListener("click", () => runFromUI(`${nameOf(byId.theme)} ${nextTheme(state.theme)}`));
@@ -2307,7 +2316,8 @@
     const code = $("#code");
     closePreview();
     code.replaceChildren();
-    const line = (...parts) => code.append(h("div", { class: "code-line" }, parts));
+    // Linhas vazias levam a classe "blank": em notebooks baixos elas somem para o arquivo caber na tela.
+    const line = (...parts) => code.append(h("div", { class: parts.length ? "code-line" : "code-line blank" }, parts));
     const comment = (text) => line(span("comment", "-- " + text));
     const keyword = (text) => span("keyword", text);
     const literal = (value) => span("literal", `"${value}"`);
@@ -2404,11 +2414,21 @@
     comment(P.name);
     comment(L(P.role) + "  /  " + L(P.location));
     comment(L({ pt: "Suporte N1/N2, redes e monitoramento de serviços.", en: "Tier 1/2 support, networking and service monitoring." }));
+    // Para quem está contratando: a triagem de vaga fica a um clique, sem precisar achar o terminal.
+    const hiring = action(L({ pt: "compare uma vaga com este portfólio →", en: "match a job description to this portfolio →" }), route("job"));
+    hiring.classList.add("hiring");
+    line(span("comment", L({ pt: "-- recrutando? ", en: "-- hiring? " })), hiring);
     line();
     line(keyword("local "), "lucas = {");
     field("role", L(job.title));
     field("company", job.company);
     field("since", L(job.period).split(" – ")[0]);
+    // Credenciais que sustentam uma candidatura júnior: visíveis sem sair da página inicial.
+    const study = C.education[0];
+    const english = C.languages.find((language) => language.code === "en");
+    if (study) field("education", `${L(study.title)}, ${study.school} (${study.period})`);
+    if (C.certifications[0]) field("cert", C.certifications[0].name);
+    if (english) field("english", L(english.level));
     line("  email     = ", action(`"${P.email}"`, "mailto:" + P.email), ",");
     line("  github    = ", action(`"${P.github.split("/").pop()}"`, P.github), ",");
     line("}");
@@ -2461,6 +2481,11 @@
       P.name,
       h("p", null, L(P.role) + ", " + L(P.location) + "."),
       h("p", null, `${L(job.title)}, ${job.company}, ${T("since", L(job.period).split(" – ")[0])}.`),
+      h("p", null, [
+        study && `${L(study.title)}, ${study.school} (${study.period}). `,
+        C.certifications[0] && `${C.certifications[0].name}. `,
+        english && `${L(english.name)}: ${L(english.level)}.`,
+      ].filter(Boolean).join("")),
       h("p", null, "Stack: " + Object.values(HOME_STACK).flat().join(", ") + "."),
       h("p", null, L({ pt: `${C.projects.length} projetos, listados abaixo.`, en: `${C.projects.length} projects, listed below.` })),
     );
@@ -2662,6 +2687,7 @@
     updateAction();
   });
   exInput.addEventListener("focus", closePreview);
+  exInput.addEventListener("paste", pasteAsOneLine);
   $("#ex-form").addEventListener("submit", (event) => {
     event.preventDefault();
     tracking.stopReplay();

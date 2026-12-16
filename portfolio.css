@@ -258,6 +258,9 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   background: var(--ink);
 }
 
+/* Chamada para recrutadores (linha 4): a única linha em laranja, para ser vista na triagem */
+#portfolio .code-line a.hiring:not(:hover, :focus-visible) { color: var(--orange); }
+
 #caret {
   display: inline-block;
   vertical-align: text-bottom;
@@ -340,6 +343,9 @@ body:has(#portfolio:not([hidden]))::after { display: none; }
   .code-line:first-child { padding-bottom: 0; }
   .code-line:first-child .comment { font-size: 1.3em; line-height: 1.1; }
   .code-line:first-child::before { top: 0.1em; }
+  /* As seções já se separam pelos comentários "-- ── skills ──": sem as linhas vazias,
+     o arquivo inteiro, a barra do vim e a linha ":" cabem em 1280×720 e 1366×768. */
+  .code-line.blank { display: none; }
 }
 
 @media (max-width: 920px) {

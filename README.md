@@ -19,6 +19,8 @@ No repositório: **Settings → Pages → Build and deployment → Deploy from a
 
 Todo o texto fica em `js/content.js`, em português e inglês (`{ pt: "...", en: "..." }`): perfil, experiência, skills, projetos, formação, certificações, idiomas e as mensagens do boot.
 
+Na página inicial, o `portfolio.lua` mostra o cargo atual, a formação em andamento, a primeira certificação e o nível de inglês, lidos de `experience`, `education`, `certifications` e `languages`. Ao atualizar esses campos, a página inicial acompanha.
+
 O tempo "em TI" mostrado no `neofetch` e no `uptime` é contado a partir do campo `start` (ano-mês) do cargo atual em `experience`. Ao trocar de emprego, atualize esse campo.
 
 A imagem de prévia dos links (LinkedIn, WhatsApp etc.) é `assets/og-image.png` (1200×630). As tags `og:url`, `og:image` e `canonical` em `index.html` apontam para `https://luquitros.github.io/terminal-portifolio/`; se o endereço mudar, atualize as três.
@@ -57,6 +59,7 @@ Na página inicial, cada projeto abre como um arquivo `.lua` no próprio editor,
 
 - `grep <termo>` procura em todos os arquivos do portfólio, sem diferenciar acento nem maiúscula, e mostra `arquivo:linha` com o trecho destacado. Clicar no arquivo abre com `cat`.
 - `vaga <descrição>` (ou `job`) é para quem está contratando: cole a descrição da vaga inteira depois do comando (texto com várias linhas vira uma linha só). O site lista os termos técnicos que reconheceu, na ordem da vaga, e separa em ✓ (aparece no portfólio, com os arquivos de evidência) e · (não aparece). Clicar num termo ✓ roda o `grep` que mostra as linhas que o comprovam.
+- Na página inicial, a linha 4 do `portfolio.lua` (`-- recrutando? compare uma vaga com este portfólio →`) leva a `#vaga`. Sem texto, o comando explica o uso e já deixa `vaga ` escrito na linha de comando: basta colar a descrição. Colar texto com várias linhas no campo `:` da página inicial também funciona.
 
 A lista de termos e sinônimos fica em `TERMS`, em `js/terminal.js`: cada entrada tem o rótulo, as palavras que contam na vaga e, quando diferem, as palavras que contam como evidência (por exemplo, `pfSense` comprova "Firewall", mas "versão em inglês" do site não comprova "Inglês"). O comando nunca inventa: a evidência é sempre um trecho do próprio conteúdo de `js/content.js`.
 
