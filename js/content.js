@@ -310,6 +310,7 @@ window.PORTFOLIO = {
     { date: "2026-12-04", pt: "currículo em PDF em português (principal) e em inglês", en: "PDF résumé in Portuguese (main) and English" },
     { date: "2026-12-15", pt: "página inicial em formato de editor; animações; projetos como arquivos .lua", en: "editor-style home page; animations; projects as .lua files" },
     { date: "2026-12-15", pt: "auditoria de UX: correções, paleta única, runbooks, transições e watchdog", en: "UX audit: fixes, single palette, runbooks, transitions and watchdog" },
+    { date: "2026-12-16", pt: "comandos grep (busca no portfólio) e vaga (compara uma vaga com o portfólio)", en: "grep (search the portfolio) and job (match a job description against the portfolio) commands" },
   ],
 
   // Sequência de boot (status: ok | wait)

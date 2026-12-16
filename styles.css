@@ -452,6 +452,35 @@ pre {
   cursor: pointer;
 }
 
+/* Diagrama de fluxo do runbook: sem quebra de linha */
+.flow-ln {
+  white-space: pre;
+}
+
+/* grep e vaga: a linha quebrada continua alinhada ao texto, não à margem */
+.grep-hit {
+  padding-left: 5ch;
+  text-indent: -5ch;
+}
+
+.job-hit {
+  padding-left: var(--hang);
+  text-indent: calc(-1 * var(--hang));
+}
+
+@media (max-width: 720px) {
+  .job-hit {
+    padding-left: 2ch;
+    text-indent: -2ch;
+  }
+}
+
+/* grep: o trecho encontrado */
+mark.hit {
+  background: var(--acc);
+  color: var(--on-acc);
+}
+
 .cmd:hover {
   text-decoration-style: solid;
   text-decoration-color: currentColor;

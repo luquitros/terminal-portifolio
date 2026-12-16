@@ -34,8 +34,9 @@ O currículo principal é o em português (`assets/cv/lucas-bandeira-de-freitas-
 | `skills` | `cat` | `traceroute` | `tema` / `theme` |
 | `projetos [n]` / `projects [n]` | `tree` | `abrir` / `open` | `histórico` / `history` |
 | `formação` / `education` | `pwd` | `copiar` / `copy` | `limpar` / `clear` |
-| `contato` / `contact` | | `changelog` | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
+| `contato` / `contact` | `grep <termo>` | `changelog` | `date`, `echo`, `whoami`, `uname`, `uptime`, `banner` |
 | `currículo` / `resume` | | | |
+| `vaga <texto>` / `job <text>` | | | |
 
 Os comandos funcionam nos dois idiomas, com ou sem acento. Também há alguns easter eggs (`sudo`, `exit`, `rm`, `ping`).
 
@@ -52,9 +53,16 @@ Cada seção tem um endereço próprio: `#experiencia`, `#projetos/4`, `#contact
 
 Na página inicial, cada projeto abre como um arquivo `.lua` no próprio editor, em `#editor/<slug>` (por exemplo `#editor/iot-messaging`). Lá, `↑` `↓` (ou `←` `→`) trocam de projeto e `Esc` ou `:q` voltam para `portfolio.lua`; `:e 3` abre um projeto pelo número ou nome.
 
+### Busca e triagem de vaga
+
+- `grep <termo>` procura em todos os arquivos do portfólio, sem diferenciar acento nem maiúscula, e mostra `arquivo:linha` com o trecho destacado. Clicar no arquivo abre com `cat`.
+- `vaga <descrição>` (ou `job`) é para quem está contratando: cole a descrição da vaga inteira depois do comando (texto com várias linhas vira uma linha só). O site lista os termos técnicos que reconheceu, na ordem da vaga, e separa em ✓ (aparece no portfólio, com os arquivos de evidência) e · (não aparece). Clicar num termo ✓ roda o `grep` que mostra as linhas que o comprovam.
+
+A lista de termos e sinônimos fica em `TERMS`, em `js/terminal.js`: cada entrada tem o rótulo, as palavras que contam na vaga e, quando diferem, as palavras que contam como evidência (por exemplo, `pfSense` comprova "Firewall", mas "versão em inglês" do site não comprova "Inglês"). O comando nunca inventa: a evidência é sempre um trecho do próprio conteúdo de `js/content.js`.
+
 ### Projetos como runbook
 
-Em `js/content.js`, um projeto pode ter `flow`: o diagrama do fluxo, uma etapa por linha (linhas recuadas são as setas; texto depois de dois espaços é anotação). Ele aparece como `project.flow` no arquivo do projeto e vira uma frase ("Fluxo: a → b → c") para leitores de tela. Hoje os dois projetos de infraestrutura têm um.
+Em `js/content.js`, um projeto pode ter `flow`: o diagrama do fluxo, uma etapa por linha (linhas recuadas são as setas; texto depois de dois espaços é anotação). Ele aparece como `project.flow` no arquivo do projeto e no `projetos <n>` do terminal, e vira uma frase ("Fluxo: a → b → c") para leitores de tela. Hoje os dois projetos de infraestrutura têm um.
 
 ### Temas
 
