@@ -1088,6 +1088,7 @@
     [{ pt: "Monitoramento", en: "Monitoring" }, ["monitoramento", "monitoring", "observabilidade", "observability"]],
     ["Prometheus", ["prometheus"]],
     ["Grafana", ["grafana"]],
+    ["Alertmanager", ["alertmanager"]],
     ["Zabbix", ["zabbix"]],
     ["Nagios", ["nagios"]],
     ["Git", ["git"]],

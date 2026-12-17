@@ -107,8 +107,8 @@ window.PORTFOLIO = {
     {
       group: { pt: "DevOps e monitoramento", en: "DevOps & monitoring" },
       items: {
-        pt: ["Docker", "Git", "GitHub", "Prometheus", "Grafana", "Monitoramento SNMP"],
-        en: ["Docker", "Git", "GitHub", "Prometheus", "Grafana", "SNMP monitoring"],
+        pt: ["Docker", "Git", "GitHub", "Prometheus", "Grafana", "Alertmanager", "Monitoramento SNMP"],
+        en: ["Docker", "Git", "GitHub", "Prometheus", "Grafana", "Alertmanager", "SNMP monitoring"],
       },
     },
     {
@@ -134,44 +134,53 @@ window.PORTFOLIO = {
     {
       slug: "printer-monitoring",
       name: { pt: "Monitoramento de Impressoras e Infraestrutura", en: "Printer & Infrastructure Monitoring" },
-      stack: "Docker, Prometheus, Grafana, SNMP",
+      stack: "Docker, Prometheus, Grafana, Alertmanager, SNMP",
+      link: "https://github.com/luquitros/printer-monitoring",
       // Fluxo do runbook: linhas que começam com letra são etapas (viram o resumo
       // para leitores de tela); as recuadas são as setas. Depois de dois espaços
       // vem uma anotação que o resumo ignora.
       flow: {
         pt: [
-          "impressoras Brother",
-          "  │ snmp: páginas, suprimentos",
+          "impressoras de rede",
+          "  │ snmp, ping e web",
           "  ▼",
-          "snmp-exporter   (docker)",
+          "exporters       (snmp + blackbox)",
           "  │ métricas",
           "  ▼",
-          "prometheus      (docker)",
-          "  │ consultas",
+          "prometheus      (dashboards no grafana)",
+          "  │ 22 regras de alerta",
           "  ▼",
-          "grafana         (docker)",
+          "alertmanager    (docker)",
+          "  │ e-mail, teams ou telegram",
+          "  ▼",
+          "equipe de ti",
         ],
         en: [
-          "Brother printers",
-          "  │ snmp: pages, supplies",
+          "network printers",
+          "  │ snmp, ping and web",
           "  ▼",
-          "snmp-exporter   (docker)",
+          "exporters       (snmp + blackbox)",
           "  │ metrics",
           "  ▼",
-          "prometheus      (docker)",
-          "  │ queries",
+          "prometheus      (dashboards in grafana)",
+          "  │ 22 alerting rules",
           "  ▼",
-          "grafana         (docker)",
+          "alertmanager    (docker)",
+          "  │ email, teams or telegram",
+          "  ▼",
+          "it team",
         ],
       },
       bullets: {
         pt: [
-          "Monitoramento de dispositivos Brother via SNMP, coletando métricas como contagem de páginas e nível de suprimentos.",
-          "Configuração de serviços em contêineres integrados ao Prometheus e Grafana para acompanhamento operacional.",
+          "Stack em Docker que monitora impressoras de rede de qualquer fabricante via SNMP (Printer-MIB): status, toner, cilindro, papel, atolamentos e páginas impressas, com previsão de troca dos suprimentos.",
+          "16 alertas de impressora cobertos por testes unitários, com notificações em português por e-mail, Microsoft Teams ou Telegram, só em horário comercial.",
+          "Containers com versões fixas, sem root e somente leitura; modo demonstração com impressoras simuladas e CI que valida as configurações a cada mudança.",
         ],
         en: [
-          "Monitored Brother devices via SNMP, collecting metrics such as page counts and supply levels.",
-          "Configured containerized services integrated with Prometheus and Grafana for operational tracking.",
+          "Docker stack that monitors network printers from any vendor via SNMP (Printer-MIB): status, toner, drum, paper, jams and page counts, with supply replacement forecasts.",
+          "16 printer alerts covered by unit tests, with notifications in Portuguese by email, Microsoft Teams or Telegram, during business hours only.",
+          "Pinned, non-root, read-only containers; a demo mode with simulated printers and CI that validates the configuration on every change.",
         ],
       },
     },
@@ -312,6 +321,7 @@ window.PORTFOLIO = {
     { date: "2026-12-15", pt: "auditoria de UX: correções, paleta única, runbooks, transições e watchdog", en: "UX audit: fixes, single palette, runbooks, transitions and watchdog" },
     { date: "2026-12-16", pt: "comandos grep (busca no portfólio) e vaga (compara uma vaga com o portfólio)", en: "grep (search the portfolio) and job (match a job description against the portfolio) commands" },
     { date: "2026-12-16", pt: "pesquisa com usuários: formação, certificação e inglês na página inicial; atalho para recrutadores", en: "user research: education, certification and English on the home page; shortcut for recruiters" },
+    { date: "2026-12-17", pt: "projeto de monitoramento de impressoras atualizado a partir do repositório", en: "printer monitoring project updated from its repository" },
   ],
 
   // Sequência de boot (status: ok | wait)
@@ -319,7 +329,7 @@ window.PORTFOLIO = {
     { s: "ok", pt: "Iniciado nó imperatriz (MA, Brasil).", en: "Started imperatriz node (MA, Brazil)." },
     { s: "ok", pt: "Montado /home/lucas.", en: "Mounted /home/lucas." },
     { s: "ok", pt: "Iniciado monitoramento de rede: UniFi, pfSense.", en: "Started network monitoring: UniFi, pfSense." },
-    { s: "ok", pt: "Iniciados contêineres: prometheus, grafana, snmp-exporter.", en: "Started containers: prometheus, grafana, snmp-exporter." },
+    { s: "ok", pt: "Iniciados contêineres: prometheus, grafana, alertmanager, snmp-exporter.", en: "Started containers: prometheus, grafana, alertmanager, snmp-exporter." },
     { s: "ok", pt: "Iniciado watchdog do ERP WinThor (TOTVS Cloud).", en: "Started WinThor ERP watchdog (TOTVS Cloud)." },
     { s: "ok", pt: "Alcançado cloud-foundations.target (AWS Academy).", en: "Reached target cloud-foundations.target (AWS Academy)." },
     { s: "wait", pt: "Análise e Desenvolvimento de Sistemas: conclusão prevista para 2027.", en: "Systems Analysis and Development: graduation expected in 2027." },
